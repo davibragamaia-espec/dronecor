@@ -117,8 +117,17 @@ function copy(t){
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok,()=>fallback())}else fallback();
   function fallback(){const a=document.createElement("textarea");a.value=t;a.style.position="fixed";a.style.opacity="0";document.body.appendChild(a);a.select();try{document.execCommand("copy");ok()}catch(e){toast("Não consegui copiar. Segure no texto para copiar.")}a.remove()}
 }
-function textoDia(d){const ord=d.diario.map((e,i)=>({e,i})).sort((a,b)=>String(a.e.hora).localeCompare(String(b.e.hora))||a.i-b.i).map(x=>x.e);
-  return `Relatório do dia ${d.data} – ${d.piloto}\n\n`+ord.map(waText).filter(Boolean).join("\n\n")}
+function textoDia(d){const st=stateOf(d),ls=[`Relatório do dia ${d.data} – ${d.piloto}`];
+  if(st.chegada)ls.push(`Chegada no COR: ${st.chegada.hora}h`);
+  if(st.check)ls.push(waText(st.check));
+  for(const m of st.ms){if(!m.titulo)continue;const ps=m.passos,t=[`Missão ${m.n}: ${m.titulo}`];
+    if(m.local)t.push(`Local: ${m.local}`);if(ps.inicio||ps.saida)t.push(`Início: ${ps.inicio||ps.saida}h`);if(m.obs)t.push(`Obs.: ${m.obs}`);
+    m.notas.forEach(n=>t.push(`Obs. (${n.hora}h): ${n.det}`));
+    if(m.estado==="cancelada"){const c=d.diario.filter(e=>e.tipo==="Missão cancelada"&&String(e.missao)===String(m.n)).pop();t.push(`Cancelada${c?" às "+c.hora+"h":""}${c&&c.det?": "+c.det:""}`)}
+    else if(ps.fim)t.push(`Encerramento: ${ps.fim}h`+(m.obsFim?` (${m.obsFim})`:""));else t.push("Em andamento");
+    ls.push(t.join("\n"))}
+  if(st.saida)ls.push(waText(st.saida));
+  return ls.join("\n\n")}
 function waBtns(e){const t=waText(e);return `<div class="wa"><button type="button" data-copy="${esc(t)}">Copiar texto</button><a href="https://wa.me/?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">Enviar no WhatsApp</a></div>`}
 
 /* ---------- login ---------- */
