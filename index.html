@@ -131,6 +131,9 @@ function textoDia(d){const st=stateOf(d),ls=[`Relatório do dia ${d.data} – ${
 function waBtns(e){const t=waText(e);return `<div class="wa"><button type="button" data-copy="${esc(t)}">Copiar texto</button><a href="https://wa.me/?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">Enviar no WhatsApp</a></div>`}
 
 /* ---------- login ---------- */
+const CONT=["fim","retorno","nota","cancelar","saida"];
+function ontemLocal(){const d=new Date(Date.now()-864e5);return String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+"/"+d.getFullYear()}
+function janelaCont(d){return d&&d.data===ontemLocal()&&new Date().getHours()<12}
 function hojeLocal(){const d=new Date();return String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+"/"+d.getFullYear()}
 function saveDays(){const ks=Object.keys(S.days);if(ks.length>12)ks.sort((a,b)=>(S.days[a]._t||0)-(S.days[b]._t||0)).slice(0,ks.length-12).forEach(k=>delete S.days[k]);store(DKEY,JSON.stringify(S.days))}
 function saveQ(){store(QKEY,JSON.stringify(S.q))}
@@ -181,7 +184,10 @@ function render(){
   const nq=S.q.length,dflt=d.retro?"":nowHM();
   let h=`<header><div class="row"><div><h1>Olá, ${esc(d.piloto)}</h1><div class="sub">${esc(d.dia)}, ${esc(d.data)}${d.plantao?` · Plantão: ${esc(d.plantao)}`:""}</div></div><button type="button" id="refresh">Atualizar</button></div>${nq?`<div class="fila">⏳ ${nq} registro${nq>1?"s":""} ${S.offline?"aguardando conexão. Serão enviados sozinhos.":"sendo enviado"+(nq>1?"s":"")+"…"}</div>`:""}</header>`;
   h+=`<nav class="dias" aria-label="Dias">${(d.dias||[d.data]).map(x=>`<button type="button" data-dia="${esc(x)}" aria-current="${x===d.data}"><b>${esc(rotDia(x,d.hoje))}</b>${esc(x.slice(0,5))}</button>`).join("")}</nav><main>`;
-  if(d.retro)h+=`<div class="retro"><b>Você está vendo um dia anterior.</b> Pode consultar à vontade. Se registrar ou mudar algo aqui, fica marcado como alteração posterior e o administrador é avisado.</div>`;
+  const virou=!d.retro&&d.hoje&&hojeLocal()!==d.hoje;
+  if(virou)h+=`<div class="retro"><b>Já passou da meia-noite.</b> As missões abertas continuam neste dia (${esc(d.data.slice(0,5))}); encerre aqui normalmente. Nova missão vai para hoje (${esc(hojeLocal().slice(0,5))}).<div style="margin-top:8px"><button class="btn sec" type="button" id="irHoje">Ir para hoje</button></div></div>`;
+  else if(d.retro&&janelaCont(d))h+=`<div class="retro"><b>Plantão de ontem.</b> Até 12h você pode encerrar missões, registrar observações e encerrar o plantão de ontem normalmente, sem aviso ao administrador. Nova missão ou chegada aqui conta como alteração posterior.</div>`;
+  else if(d.retro)h+=`<div class="retro"><b>Você está vendo um dia anterior.</b> Pode consultar à vontade. Se registrar ou mudar algo aqui, fica marcado como alteração posterior e o administrador é avisado.</div>`;
   if(d._load){h+=`<div class="card"><div class="meta">${S.offline?"Sem conexão para abrir "+esc(d.data)+". Tente de novo quando tiver sinal.":"Carregando "+esc(d.data)+"…"}</div></div><button class="btn sec" type="button" id="sair">Sair deste celular</button></main>`;$("app").innerHTML=h;return}
   // 1 chegada
   h+=`<section class="card ${st.chegada?"done":""}"><h2><span class="n">${st.chegada?"✓":"1"}</span>Chegada no COR</h2>`;
@@ -261,13 +267,14 @@ function mkLocal(p){const st=stateOf(S.d),m=st.ms.find(x=>String(x.n)===String(p
   }return b}
 function send(payload){
   const d=S.d;
-  if(d.retro){
+  const cont=janelaCont(d)&&CONT.includes(payload.tipo);
+  if(d.retro&&!cont){
     if(payload.hora!==undefined&&!payload.hora&&!["nota","cancelar"].includes(payload.tipo)){toast("Informe o horário.");return false}
     if(!confirmBox(`Você está alterando o dia ${d.data} (${d.dia}).\n\nEssa alteração fica registrada e o administrador será avisado.\n\nQuer alterar?`))return false}
   const local=mkLocal(payload);
   S.q.push({qid:local.qid,date:d.data,payload:Object.assign({},payload,{data:d.data}),local});saveQ();
   S.d.diario=S.d.diario.concat(local);S.ui={};render();
-  toast(d.retro?"Alteração registrada. O administrador será avisado.":"Registrado.");
+  toast(d.retro&&!cont?"Alteração registrada. O administrador será avisado.":"Registrado.");
   pump();return true}
 async function pump(){
   if(S.pumping||!S.token)return;S.pumping=true;
@@ -282,7 +289,7 @@ async function pump(){
         safeRender();
       }catch(e){const m=String(e.message||e);
         if(m.includes("SESSAO")){sessaoExpirou("Sua sessão expirou. Entre de novo; os registros pendentes ficam guardados.");return}
-        if(m.includes("Failed")||m.includes("NetworkError")||m.includes("Load failed")){S.offline=true;safeRender();clearTimeout(pump.t);pump.t=setTimeout(pump,15000);return}
+        if(/Failed|NetworkError|Load failed|lock|tempo|timeout|Service|Serviço|quota|Exceeded|INTERNAL|Erro interno|Server/i.test(m)){S.offline=true;safeRender();clearTimeout(pump.t);pump.t=setTimeout(pump,15000);return}
         S.q.shift();saveQ();
         if(S.d&&S.d.data===it.date){S.d.diario=S.d.diario.filter(x=>x.qid!==it.qid)}
         safeRender();toast("Não foi gravado: "+m,6000);
@@ -291,18 +298,23 @@ async function pump(){
   }finally{S.pumping=false}
 }
 window.addEventListener("online",()=>pump());
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&S.token){pump();if(S.d&&!S.q.length)fetchDay(S.date,true)}});
+function viraDia(){if(!S.d||S.d.retro||!S.d.hoje||S.d._load)return;const h=hojeLocal();if(h===S.d.hoje)return;
+  if(stateOf(S.d).ms.some(m=>m.estado==="ativa")){if(!S.avisouVira){S.avisouVira=true;safeRender()}return}
+  S.avisouVira=false;S.date=null;S.ui={};fetchDay(null,true)}
+setInterval(viraDia,60000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&S.token){pump();viraDia();if(S.d&&!S.q.length&&S.date)fetchDay(S.date,true)}});
 function confirmBox(t){return window.confirm(t)}
 document.addEventListener("click",async ev=>{
   const t=ev.target.closest("button,a");if(!t||!S.d)return;
   if(t.dataset.copy!=null){copy(t.dataset.copy);return}
-  if(t.id==="refresh"){t.textContent="…";keep();pump();if(await fetchDay(S.date))toast("Atualizado.");else t.textContent="Atualizar";return}
+  if(t.id==="refresh"){t.textContent="…";keep();pump();if(S.d&&!S.d.retro&&S.d.hoje!==hojeLocal()){S.date=null;S.ui={}}if(await fetchDay(S.date))toast("Atualizado.");else t.textContent="Atualizar";return}
   if(t.dataset.dia){const x=t.dataset.dia;if(x===S.date)return;keep();S.date=x;S.ui={};
     if(S.days[x]){S.d=withPend(S.days[x]);render()}else{S.d=Object.assign({},S.d,{data:x,dia:"",retro:x!==S.d.hoje,minhas:[],diario:[],plantao:"",_load:true});render()}
     fetchDay(x);return}
   if(t.id==="sair"){if(S.q.length&&!confirmBox("Ainda há registros não enviados. Se sair agora, eles serão perdidos. Sair mesmo assim?"))return;api("logout",S.token).catch(()=>{});store(KEY,null);store(DKEY,null);store(QKEY,null);S={token:null,d:null,ui:{},busy:false,date:null,days:{},q:[]};showLogin();return}
   keep();const u=S.ui;
   if(t.dataset.ck!=null){u.items[+t.dataset.ck].ok=t.dataset.v==="1";render();return}
+  if(t.id==="irHoje"||(t.dataset.start!=null&&S.d&&S.d.data!==hojeLocal()&&(!S.d.retro||janelaCont(S.d))&&confirmBox(`Já é dia ${hojeLocal().slice(0,5)}. A nova missão vai para hoje.\n\nOK = criar em hoje\nCancelar = lançar em ${S.d.data.slice(0,5)} (conta como alteração posterior)`))){const abre=t.dataset.start!=null;S.date=null;S.ui=abre?{start:true}:{};S.d=Object.assign({},S.d,{data:hojeLocal(),dia:"",retro:false,minhas:[],diario:[],plantao:"",_load:true});render();await fetchDay(null);if(abre&&S.d&&!S.d._load){S.ui.start=true;render()}return}
   if(t.dataset.start!=null){u.start=true;u.mTipo="";u.mLoc="";u.mTit="";u.mRow="";render();return}
   if(t.dataset.prog!=null){const o=S.d.minhas[+t.dataset.prog];u.mTipo=(S.d.tipos||[]).includes(o.tipo)?o.tipo:u.mTipo;u.mTit=o.ev;u.mLoc=o.end;u.mRow=o.row;render();return}
   if(t.dataset.mact){u.mAct={n:t.dataset.m,k:t.dataset.mact};u.pHora=null;u.pObs="";render();return}
@@ -314,7 +326,7 @@ document.addEventListener("click",async ev=>{
   if(a==="checklist"){if(!u.drone){toast("Escolha o drone.");return}const bad=u.items.find(i=>!i.ok&&!i.obs.trim());if(bad){toast(`Diga o que há com: ${bad.n}`);return}return send({tipo:"checklist",drone:u.drone,itens:u.items,obs:u.kObs,hora:S.d.retro?(prompt("Horário do checklist (HH:MM):","")||""):nowHM()})}
   if(a==="missao"){if(!u.mTipo){toast("Escolha o tipo de operação.");return}if(!String(u.mTit||"").trim()){toast("Diga o nome da operação.");return}if(!String(u.mLoc||"").trim()){toast("Diga o local.");return}
     return send({tipo:"missao",optipo:u.mTipo,titulo:u.mTit,local:u.mLoc,hora:u.mHora||"",obs:u.mObs,row:t.dataset.row||""})}
-  if(a==="passo")return send({tipo:t.dataset.k,missao:t.dataset.m,hora:u.pHora||"",obs:u.pObs});
+  if(a==="passo"){const mm=stateOf(S.d).ms.find(x=>String(x.n)===String(t.dataset.m));if(t.dataset.k==="fim"&&mm&&mm.passos.inicio&&u.pHora&&u.pHora<mm.passos.inicio&&!confirmBox(`O encerramento (${u.pHora}) está antes do início (${mm.passos.inicio}). A missão passou da meia-noite?\n\nOK = sim, registrar assim.`))return;return send({tipo:t.dataset.k,missao:t.dataset.m,hora:u.pHora||"",obs:u.pObs})}
   if(a==="nota"){if(!String(u.nTxt||"").trim()){toast("Escreva a observação.");return}return send({tipo:"nota",missao:t.dataset.m,texto:u.nTxt})}
   if(a==="cancelar"){if(!String(u.xObs||"").trim()){toast("Diga o motivo.");return}return send({tipo:"cancelar",missao:t.dataset.m,motivo:u.xObs})}
   if(a==="saida"){const at=stateOf(S.d).ms.filter(m=>m.estado==="ativa");if(at.length&&!confirmBox(`Missão ainda não encerrada: ${at.map(m=>"Missão "+m.n).join(", ")}. Encerrar o plantão assim mesmo?`))return;return send({tipo:"saida",hora:u.sHora||"",almox:u.sAlmox!==false,obs:u.sObs,forcar:true})}
