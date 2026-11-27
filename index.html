@@ -92,7 +92,7 @@ function waText(e){
     case"Chegada":return `${saud(e.hora)} Chegada no COR: ${e.hora}h`+ob;
     case"Checklist":{const l=e.det.split("\n");return `Check list ${e.drone}\n\n`+l.map(x=>x.startsWith("Obs:")?x:"* "+x).join("\n")}
     case"Saída do COR":return `Missão ${e.missao}: ${e.titulo}\nLocal: ${e.local}\nSaída do COR: ${e.hora}h`+ob;
-    case"Início da missão":return `Missão ${e.missao} (${e.titulo}): início às ${e.hora}h`+ob;
+    case"Início da missão":return e.optipo?`Missão ${e.missao}: ${e.titulo}\nTipo: ${e.optipo}\nLocal: ${e.local}\nInício: ${e.hora}h`+ob:`Missão ${e.missao} (${e.titulo}): início às ${e.hora}h`+ob;
     case"Fim da missão":return `Missão ${e.missao}: ${e.titulo}\nEncerrada às ${e.hora}h`+ob;
     case"Retorno ao COR":return `Missão ${e.missao}: volta ao COR às ${e.hora}h`+ob;
     case"Nota":return e.det;
@@ -130,12 +130,12 @@ function stateOf(d){
   const by=t=>d.diario.filter(e=>e.tipo===t);
   const ms={};d.diario.forEach(e=>{if(!e.missao)return;const k=e.missao;ms[k]=ms[k]||{n:k,estado:"ativa",passos:{},notas:[]};const m=ms[k];
     if(e.tipo==="Saída do COR")Object.assign(m,{titulo:e.titulo,local:e.local}),m.passos.saida=e.hora;
-    if(e.tipo==="Início da missão")m.passos.inicio=e.hora;if(e.tipo==="Fim da missão")m.passos.fim=e.hora;if(e.tipo==="Retorno ao COR")m.passos.retorno=e.hora;
+    if(e.tipo==="Início da missão"){m.passos.inicio=e.hora;if(!m.titulo)Object.assign(m,{titulo:e.titulo,local:e.local})}if(e.optipo)m.optipo=e.optipo;if(e.tipo==="Fim da missão")m.passos.fim=e.hora;if(e.tipo==="Retorno ao COR")m.passos.retorno=e.hora;
     if(e.tipo==="Missão cancelada")m.estado="cancelada";if(e.tipo==="Nota")m.notas.push(e)});
   Object.values(ms).forEach(m=>{if(m.estado!=="cancelada"&&m.passos.fim)m.estado="encerrada"});
   return{chegada:by("Chegada").pop(),check:by("Checklist").pop(),saida:by("Saída").pop(),ms:Object.values(ms).sort((a,b)=>a.n-b.n)};
 }
-const STEP=[["inicio","Iniciei a missão"],["fim","Encerrei a missão"],["retorno","Voltei ao COR"]];
+const STEP=[["inicio","Iniciei a missão"],["fim","Encerrar operação"],["retorno","Voltei ao COR"]];
 function nextStep(m){return STEP.slice(0,2).find(([k])=>!m.passos[k])}
 function render(){
   const d=S.d,st=stateOf(d),u=S.ui;
@@ -157,25 +157,27 @@ function render(){
     h+=`</div><label>Observação (opcional)<input id="kObs" value="${esc(u.kObs||"")}"></label><button class="btn" data-act="checklist" type="button">Salvar checklist</button>`;
   }
   h+=`</section>`;
-  // 3 missões
-  h+=`<section class="card"><h2><span class="n">3</span>Missões do dia</h2><div class="meta"><b>Programação de hoje</b></div>`;
-  h+=d.minhas.length?d.minhas.map(o=>`<div class="ag"><b>${esc(o.ev)}</b><div class="meta">${esc(o.ini)}${o.fim?"–"+esc(o.fim):""} · ${esc(o.end)}</div></div>`).join(""):`<div class="meta">Nada programado para você hoje.</div>`;
-  h+=`<div class="meta" style="margin-top:6px"><b>Saídas registradas</b></div>`;
-  if(!st.ms.length)h+=`<div class="meta">Nenhuma saída ainda. Toque em Nova saída quando sair do COR.</div>`;
+  // 3 agenda
+  h+=`<section class="card"><h2><span class="n">3</span>Missões do dia</h2>`;
+  h+=d.minhas.length?d.minhas.map(o=>`<div class="ag"><b>${esc(o.tipo||o.ev)}</b>${o.tipo&&o.ev&&o.ev!==o.tipo?`<div>${esc(o.ev)}</div>`:""}<div class="meta">${esc(o.date||d.data)} · ${esc(o.ini)}${o.fim?" às "+esc(o.fim):""}${o.end?" · "+esc(o.end):""}</div></div>`).join(""):`<div class="meta">Nada programado para você hoje.</div>`;
+  h+=`</section>`;
+  // 4 relatório do dia
+  h+=`<section class="card"><h2><span class="n">4</span>Relatório do dia</h2>`;
+  if(!st.ms.length&&!u.start)h+=`<div class="meta">Nenhuma missão registrada ainda. Toque em Nova missão quando começar.</div>`;
   for(const m of st.ms){const ps=m.passos,nx=nextStep(m);
-    h+=`<div class="op st-${m.estado==="encerrada"?"Realizada":m.estado==="cancelada"?"Cancelada":""}"><div><b>Missão ${esc(m.n)}: ${esc(m.titulo)}</b> <span class="pill ${m.estado==="encerrada"?"ok":m.estado==="cancelada"?"bad":""}">${m.estado==="ativa"?"em andamento":m.estado}</span><div class="meta">${esc(m.local)}</div></div>
-    <div class="steps"><span>Saída do COR <b>${esc(ps.saida||"—")}</b></span><span>Início <b>${esc(ps.inicio||"—")}</b></span><span>Encerramento <b>${esc(ps.fim||"—")}</b></span><span>Volta ao COR <b>${esc(ps.retorno||"—")}</b></span></div>`;
+    h+=`<div class="op st-${m.estado==="encerrada"?"Realizada":m.estado==="cancelada"?"Cancelada":""}"><div><b>Missão ${esc(m.n)}: ${esc(m.titulo)}</b> <span class="pill ${m.estado==="encerrada"?"ok":m.estado==="cancelada"?"bad":""}">${m.estado==="ativa"?"em andamento":m.estado}</span><div class="meta">${m.optipo?esc(m.optipo)+" · ":""}${esc(m.local||"")}</div></div>
+    <div class="steps">${ps.saida?`<span>Saída do COR <b>${esc(ps.saida)}</b></span>`:""}<span>Início <b>${esc(ps.inicio||"—")}</b></span><span>Encerramento <b>${esc(ps.fim||"—")}</b></span></div>`;
+    if(m.notas.length)h+=m.notas.map(n=>`<div class="meta">• ${esc(n.hora)} ${esc(n.det)}</div>`).join("");
     if(m.estado==="ativa"){
       if(u.mAct&&u.mAct.n==m.n)h+=missionForm(m,u.mAct.k);
       else h+=`<div class="acts"><button class="btn" type="button" data-mact="${nx[0]}" data-m="${m.n}">${nx[1]}</button><button class="btn sec" type="button" data-mact="nota" data-m="${m.n}">Observação</button><button class="btn bad" type="button" data-mact="cancel" data-m="${m.n}">Cancelar</button></div>`;
     }
-    else if(m.estado==="encerrada"&&!ps.retorno){h+=u.mAct&&u.mAct.n==m.n?missionForm(m,u.mAct.k):`<button class="btn sec" type="button" data-mact="retorno" data-m="${m.n}">Registrar volta ao COR (opcional)</button>`}
     h+=`</div>`;
   }
-  h+=u.start?`<div class="op">${startForm()}</div>`:`<button class="btn" type="button" data-start="novo">+ Nova saída</button>`;
+  h+=u.start?`<div class="op"><b>Missão ${st.ms.length+1}</b>${startForm()}</div>`:`<button class="btn" type="button" data-start="novo">+ Nova missão</button>`;
   h+=`</section>`;
   // 4 saída
-  h+=`<section class="card ${st.saida?"done":""}"><h2><span class="n">${st.saida?"✓":"4"}</span>Encerrar o plantão</h2>`;
+  h+=`<section class="card ${st.saida?"done":""}"><h2><span class="n">${st.saida?"✓":"5"}</span>Encerrar o plantão</h2>`;
   if(st.saida)h+=`<div>Saída às <b>${esc(st.saida.hora)}</b></div>${waBtns(st.saida)}`;
   else h+=`<label>Horário<input type="time" id="sHora" value="${esc(u.sHora||nowHM())}"></label><label style="display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:500"><input type="checkbox" id="sAlmox" style="width:22px;min-height:22px" ${u.sAlmox===false?"":"checked"}> Drone entregue no almoxarifado</label><label>Observação (opcional)<input id="sObs" value="${esc(u.sObs||"")}"></label><button class="btn" data-act="saida" type="button">Encerrar plantão</button>`;
   h+=`</section>`;
@@ -184,15 +186,15 @@ function render(){
   h+=`<button class="btn sec" type="button" id="sair">Sair deste celular</button></main>`;
   $("app").innerHTML=h;
 }
-function startForm(){const u=S.ui,d=S.d;const evs=[...new Set(d.minhas.map(o=>o.ev))];
-  const sel=u.mSel!=null?u.mSel:(evs[0]||"__o"),outra=sel==="__o",op=d.minhas.find(o=>o.ev===sel);
-  const drv=u.mDrone||(stateOf(d).check||{}).drone||"";
-  return `<div style="display:grid;gap:10px"><label>Missão<select id="mSel">${evs.map(x=>`<option value="${esc(x)}"${x===sel?" selected":""}>${esc(x)}</option>`).join("")}<option value="__o"${outra?" selected":""}>Outra missão (fora da programação)</option></select></label>
-  ${outra?`<label>Nome da missão<input id="mTit" placeholder="Ex.: Manifestação na Av. Rio Branco" value="${esc(u.mTit||"")}" autocomplete="off"></label>`:""}
-  <label>Local<input id="mLoc" value="${esc(u.mLoc!=null?u.mLoc:(op?op.end:""))}" placeholder="Ex.: Centro / Maracanã / Botafogo"></label>
-  <div class="row2"><label>Saída do COR<input type="time" id="mHora" value="${esc(u.mHora||nowHM())}"></label><label>Drone<select id="mDrone"><option value="">—</option>${d.drones.map(x=>`<option${x===drv?" selected":""}>${esc(x)}</option>`).join("")}</select></label></div>
+function startForm(){const u=S.ui,d=S.d,tipos=d.tipos||[];
+  const chips=d.minhas.length?`<div class="meta">Puxar da programação:</div><div class="acts">${d.minhas.map((o,i)=>`<button class="btn sec" type="button" data-prog="${i}">${esc(o.ev)} ${esc(o.ini)}</button>`).join("")}</div>`:"";
+  return `<div style="display:grid;gap:10px">${chips}
+  <label>Tipo de operação<select id="mTipo"><option value="">Escolha…</option>${tipos.map(x=>`<option${x===u.mTipo?" selected":""}>${esc(x)}</option>`).join("")}</select></label>
+  <label>Nome da operação<input id="mTit" placeholder="Ex.: Bolsões de água / Flamengo x Vasco" value="${esc(u.mTit||"")}" autocomplete="off"></label>
+  <label>Local<input id="mLoc" value="${esc(u.mLoc||"")}" placeholder="Ex.: Av. Brasil / Maracanã"></label>
+  <label>Início<input type="time" id="mHora" value="${esc(u.mHora||nowHM())}"></label>
   <label>Observação (opcional)<input id="mObs" value="${esc(u.mObs||"")}"></label>
-  <div class="row2"><button class="btn" type="button" data-act="missao" data-row="${op?op.row:""}">Registrar saída</button><button class="btn sec" type="button" data-act="nostart">Voltar</button></div></div>`}
+  <div class="row2"><button class="btn" type="button" data-act="missao" data-row="${esc(u.mRow||"")}">Iniciar missão</button><button class="btn sec" type="button" data-act="nostart">Voltar</button></div></div>`}
 function missionForm(m,k){const u=S.ui;
   const back=`<button class="btn sec" type="button" data-act="nomact">Voltar</button>`;
   if(k==="nota")return `<div style="display:grid;gap:10px"><label>Observação<textarea id="nTxt" placeholder="Ex.: pediram para verificar bolsões de água">${esc(u.nTxt||"")}</textarea></label><div class="row2"><button class="btn" type="button" data-act="nota" data-m="${m.n}">Registrar</button>${back}</div></div>`;
@@ -200,7 +202,7 @@ function missionForm(m,k){const u=S.ui;
   const lbl=(STEP.find(x=>x[0]===k)||[k,k])[1];
   return `<div style="display:grid;gap:10px"><div class="row2"><label>Horário<input type="time" id="pHora" value="${esc(u.pHora||nowHM())}"></label><label>Observação (opcional)<input id="pObs" value="${esc(u.pObs||"")}"></label></div><div class="row2"><button class="btn" type="button" data-act="passo" data-k="${k}" data-m="${m.n}">${esc(lbl)}</button>${back}</div></div>`}
 function keep(){const u=S.ui,v=id=>{const e=$(id);return e?e.value:undefined};
-  for(const[id,k]of[["cHora","cHora"],["kObs","kObs"],["mSel","mSel"],["mTit","mTit"],["mLoc","mLoc"],["mHora","mHora"],["mDrone","mDrone"],["mObs","mObs"],["pHora","pHora"],["pObs","pObs"],["nTxt","nTxt"],["xObs","xObs"],["sHora","sHora"],["sObs","sObs"],["kDrone","drone"]]){const x=v(id);if(x!==undefined)u[k]=x}
+  for(const[id,k]of[["cHora","cHora"],["kObs","kObs"],["mTipo","mTipo"],["mTit","mTit"],["mLoc","mLoc"],["mHora","mHora"],["mDrone","mDrone"],["mObs","mObs"],["pHora","pHora"],["pObs","pObs"],["nTxt","nTxt"],["xObs","xObs"],["sHora","sHora"],["sObs","sObs"],["kDrone","drone"]]){const x=v(id);if(x!==undefined)u[k]=x}
   const al=$("sAlmox");if(al)u.sAlmox=al.checked;
   document.querySelectorAll("[data-ckobs]").forEach(e=>{u.items[+e.dataset.ckobs].obs=e.value});
 }
@@ -222,7 +224,8 @@ document.addEventListener("click",async ev=>{
   if(t.id==="sair"){await api("logout",S.token).catch(()=>{});store(KEY,null);S={token:null,d:null,ui:{},busy:false};showLogin();return}
   keep();const u=S.ui;
   if(t.dataset.ck!=null){u.items[+t.dataset.ck].ok=t.dataset.v==="1";render();return}
-  if(t.dataset.start!=null){u.start=true;u.mSel=null;u.mLoc=null;u.mTit="";render();return}
+  if(t.dataset.start!=null){u.start=true;u.mTipo="";u.mLoc="";u.mTit="";u.mRow="";render();return}
+  if(t.dataset.prog!=null){const o=S.d.minhas[+t.dataset.prog];u.mTipo=(S.d.tipos||[]).includes(o.tipo)?o.tipo:u.mTipo;u.mTit=o.ev;u.mLoc=o.end;u.mRow=o.row;render();return}
   if(t.dataset.mact){u.mAct={n:t.dataset.m,k:t.dataset.mact};u.pHora=null;u.pObs="";render();return}
   const a=t.dataset.act;if(!a)return;
   if(a==="recheck"){u.recheck=true;u.items=null;render();return}
@@ -230,14 +233,14 @@ document.addEventListener("click",async ev=>{
   if(a==="nomact"){u.mAct=null;render();return}
   if(a==="chegada")return send({tipo:"chegada",hora:u.cHora},t);
   if(a==="checklist"){if(!u.drone){toast("Escolha o drone.");return}const bad=u.items.find(i=>!i.ok&&!i.obs.trim());if(bad){toast(`Diga o que há com: ${bad.n}`);return}return send({tipo:"checklist",drone:u.drone,itens:u.items,obs:u.kObs,hora:nowHM()},t)}
-  if(a==="missao"){const outra=(u.mSel||"__o")==="__o";const tit=outra?String(u.mTit||"").trim():u.mSel;if(!tit){toast("Diga o nome da missão.");return}if(!String(u.mLoc||"").trim()){toast("Diga o local.");return}
-    return send({tipo:"missao",titulo:tit,local:u.mLoc,hora:u.mHora,drone:u.mDrone,obs:u.mObs,row:t.dataset.row||""},t)}
+  if(a==="missao"){if(!u.mTipo){toast("Escolha o tipo de operação.");return}if(!String(u.mTit||"").trim()){toast("Diga o nome da operação.");return}if(!String(u.mLoc||"").trim()){toast("Diga o local.");return}
+    return send({tipo:"missao",optipo:u.mTipo,titulo:u.mTit,local:u.mLoc,hora:u.mHora,obs:u.mObs,row:t.dataset.row||""},t)}
   if(a==="passo")return send({tipo:t.dataset.k,missao:t.dataset.m,hora:u.pHora,obs:u.pObs},t);
   if(a==="nota"){if(!String(u.nTxt||"").trim()){toast("Escreva a observação.");return}return send({tipo:"nota",missao:t.dataset.m,texto:u.nTxt},t)}
   if(a==="cancelar"){if(!String(u.xObs||"").trim()){toast("Diga o motivo.");return}return send({tipo:"cancelar",missao:t.dataset.m,motivo:u.xObs},t)}
   if(a==="saida")return send({tipo:"saida",hora:u.sHora,almox:u.sAlmox!==false,obs:u.sObs},t);
 });
-document.addEventListener("change",ev=>{if(!S.d)return;if(ev.target.id==="kDrone")keep();if(ev.target.id==="mSel"){keep();S.ui.mLoc=null;render()}});
+document.addEventListener("change",ev=>{if(!S.d)return;if(ev.target.id==="kDrone")keep();if(ev.target.id==="mTipo")keep();});
 start();
 </script>
 </body>
