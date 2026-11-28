@@ -1,12 +1,10 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Piloto · Drone COR</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Piloto COR">
+<meta charset="utf-8">
 <meta name="theme-color" content="#ff5a1f">
 <style>
 :root{color-scheme:light dark;--or:#ff5a1f;--orInk:light-dark(#c2410c,#ff9a6b);--bg:light-dark(#f4f2ee,#111417);--card:light-dark(#fff,#1b1f23);--ink:light-dark(#16181b,#eef0f2);--mute:light-dark(#5d646c,#a3abb3);--line:light-dark(#e2ded6,#2c3238);--ok:light-dark(#1b7a45,#5fd08f);--bad:light-dark(#b42318,#ff8a80);--soft:light-dark(#fff1ea,#2a1c15)}
@@ -19,8 +17,9 @@ header .row{display:flex;justify-content:space-between;align-items:center;gap:8p
 header button{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:999px;padding:8px 12px;font-size:13px;min-height:36px}
 main{padding:12px 14px 90px;max-width:560px;margin:0 auto;display:grid;gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px}
-.card h2{margin:0;font-size:17px;display:flex;align-items:center;gap:8px}
-.n{width:26px;height:26px;border-radius:50%;background:var(--soft);color:var(--orInk);display:inline-grid;place-items:center;font-size:14px;font-weight:700;flex:none}
+.card h2{margin:0 0 4px;font-size:20px;font-weight:800;letter-spacing:-.01em;display:flex;align-items:center;gap:10px;padding:2px 0 10px 12px;border-left:5px solid var(--or);border-bottom:1px solid var(--line)}
+.done h2{border-left-color:var(--ok)}
+.n{width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;font-size:14px;font-weight:700;flex:none}
 .done .n{background:var(--ok);color:#fff}
 .meta{color:var(--mute);font-size:14px}
 label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
@@ -92,12 +91,8 @@ function store(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(
 function load(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function toast(t,ms){const e=$("toast");e.textContent=t;e.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>e.hidden=true,ms||3200)}
 const API="https://script.google.com/macros/s/AKfycby3mFHuvhgeGwc7dHN0UxsvL7E1wuTxuOgRLKnRsbpBCAV-___47CQArWoyw1VrJsWBUg/exec";
-// Leituras têm tempo-limite (sinal fraco não trava a tela). Gravações não: cortar no meio poderia duplicar o registro.
-const LEITURA=new Set(["getDay","listPilots"]);
-function amigavel(m){m=String(m||"");return /Failed|NetworkError|Load failed|abort|tempo/i.test(m)?"Sem conexão com a planilha. Confira a internet e tente de novo.":m}
 async function api(fn,...args){
-  const ac=LEITURA.has(fn)&&window.AbortController?new AbortController():null,tm=ac?setTimeout(()=>ac.abort(),25000):0;
-  let r;try{r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args}),credentials:"omit",redirect:"follow",cache:"no-store",signal:ac?ac.signal:undefined})}catch(e){throw new Error("Failed to fetch")}finally{clearTimeout(tm)}
+  let r;try{r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args}),credentials:"omit",redirect:"follow",cache:"no-store"})}catch(e){throw new Error("Failed to fetch")}
   let j;try{j=await r.json()}catch(e){throw new Error("Failed: resposta inválida do servidor")}
   if(!j.ok)throw new Error(j.error||"Erro");return j.data}
 function nowHM(){const d=new Date();return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")}
@@ -163,12 +158,11 @@ async function showLogin(msg){
   <label>PIN<input id="lPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6"></label>
   <p class="err" id="lErr">${esc(msg||"")}</p><button class="btn" id="lGo" type="button">Entrar</button></div>`;
   try{const ps=await api("listPilots");$("lNome").innerHTML=`<option value="">Escolha…</option>`+ps.map(p=>`<option>${esc(p)}</option>`).join("")}catch(e){$("lErr").textContent="Sem conexão com a planilha. Tente de novo."}
-  $("lPin").onkeydown=e=>{if(e.key==="Enter")$("lGo").click()};
   $("lGo").onclick=async()=>{const n=$("lNome").value,p=$("lPin").value.trim();if(!n||!p){$("lErr").textContent="Escolha o nome e digite o PIN.";return}
     $("lGo").disabled=true;$("lGo").textContent="Entrando…";
-    try{const r=await api("login",n,p);S.token=r.token;store(KEY,r.token);S.date=null;const d=await api("getDay",S.token,null);setDay(d);render();pump()}catch(e){$("lErr").textContent=amigavel(e.message);$("lGo").disabled=false;$("lGo").textContent="Entrar"}};
+    try{const r=await api("login",n,p);S.token=r.token;store(KEY,r.token);S.date=null;const d=await api("getDay",S.token,null);setDay(d);render();pump()}catch(e){$("lErr").textContent=e.message;$("lGo").disabled=false;$("lGo").textContent="Entrar"}};
 }
-function showErr(e){$("app").innerHTML=`<div class="login card"><h2>Não deu para abrir</h2><p class="meta">${esc(amigavel(e.message))}</p><button class="btn" onclick="start()">Tentar de novo</button></div>`}
+function showErr(e){$("app").innerHTML=`<div class="login card"><h2>Não deu para abrir</h2><p class="meta">${esc(e.message)}</p><button class="btn" onclick="start()">Tentar de novo</button></div>`}
 
 /* ---------- tela principal ---------- */
 function stateOf(d){
@@ -189,7 +183,7 @@ function render(){
   const d=S.d,st=stateOf(d),u=S.ui;
   const startedRows=new Set(st.ms.map(m=>String(m.row)));
   const nq=S.q.length,dflt=d.retro?"":nowHM();
-  let h=`<header><div class="row"><div><h1>Olá, ${esc(d.piloto)}</h1><div class="sub">${esc(d.dia)}, ${esc(d.data)}${d.plantao?` · Plantão: ${esc(d.plantao)}`:""}</div></div><button type="button" id="refresh">Atualizar</button></div>${nq?`<div class="fila">⏳ ${nq} registro${nq>1?"s":""} ${S.offline?"aguardando conexão. Serão enviados sozinhos.":"sendo enviado"+(nq>1?"s":"")+"…"}</div>`:S.offline?`<div class="fila">📵 Sem conexão. Mostrando o que está salvo no celular; pode registrar normalmente.</div>`:""}</header>`;
+  let h=`<header><div class="row"><div><h1>Olá, ${esc(d.piloto)}</h1><div class="sub">${esc(d.dia)}, ${esc(d.data)}${d.plantao?` · Plantão: ${esc(d.plantao)}`:""}</div></div><button type="button" id="refresh">Atualizar</button></div>${nq?`<div class="fila">⏳ ${nq} registro${nq>1?"s":""} ${S.offline?"aguardando conexão. Serão enviados sozinhos.":"sendo enviado"+(nq>1?"s":"")+"…"}</div>`:""}</header>`;
   h+=`<nav class="dias" aria-label="Dias">${(d.dias||[d.data]).map(x=>`<button type="button" data-dia="${esc(x)}" aria-current="${x===d.data}"><b>${esc(rotDia(x,d.hoje))}</b>${esc(x.slice(0,5))}</button>`).join("")}</nav><main>`;
   const virou=!d.retro&&d.hoje&&hojeLocal()!==d.hoje;
   if(virou)h+=`<div class="retro"><b>Já passou da meia-noite.</b> As missões abertas continuam neste dia (${esc(d.data.slice(0,5))}); encerre aqui normalmente. Nova missão vai para hoje (${esc(hojeLocal().slice(0,5))}).<div style="margin-top:8px"><button class="btn sec" type="button" id="irHoje">Ir para hoje</button></div></div>`;
@@ -197,12 +191,12 @@ function render(){
   else if(d.retro)h+=`<div class="retro"><b>Você está vendo um dia anterior.</b> Pode consultar à vontade. Se registrar ou mudar algo aqui, fica marcado como alteração posterior e o administrador é avisado.</div>`;
   if(d._load){h+=`<div class="card"><div class="meta">${S.offline?"Sem conexão para abrir "+esc(d.data)+". Tente de novo quando tiver sinal.":"Carregando "+esc(d.data)+"…"}</div></div><button class="btn sec" type="button" id="sair">Sair deste celular</button></main>`;$("app").innerHTML=h;return}
   // 1 chegada
-  h+=`<section class="card ${st.chegada?"done":""}"><h2><span class="n">${st.chegada?"✓":"1"}</span>Chegada no COR</h2>`;
+  h+=`<section class="card ${st.chegada?"done":""}"><h2>${st.chegada?'<span class="n">✓</span>':""}Chegada no COR</h2>`;
   if(st.chegada)h+=`<div>Chegou às <b>${esc(st.chegada.hora)}</b></div>`;
   else h+=`<label>Horário de chegada<input type="time" id="cHora" value="${esc(u.cHora||dflt)}"></label><button class="btn" data-act="chegada" type="button">Registrar chegada</button>`;
   h+=`</section>`;
   // 2 checklist
-  h+=`<section class="card ${st.check?"done":""}"><h2><span class="n">${st.check?"✓":"2"}</span>Checklist do drone</h2>`;
+  h+=`<section class="card ${st.check?"done":""}"><h2>${st.check?'<span class="n">✓</span>':""}Checklist do drone</h2>`;
   if(st.check&&!u.recheck)h+=`<div>${esc(st.check.drone)} · conferido às ${esc(st.check.hora)}</div><button class="btn sec" type="button" data-act="recheck">Fazer outro checklist</button>`;
   else{
     const drv=u.drone||(d.minhas.find(o=>o.dr)||{}).dr||"";
@@ -213,11 +207,11 @@ function render(){
   }
   h+=`</section>`;
   // 3 agenda
-  h+=`<section class="card"><h2><span class="n">3</span>Missões do dia</h2>`;
+  h+=`<section class="card"><h2>Missões do dia</h2>`;
   h+=d.minhas.length?d.minhas.map(o=>`<div class="ag"><b>${esc(o.tipo||o.ev)}</b>${o.tipo&&o.ev&&o.ev!==o.tipo?`<div>${esc(o.ev)}</div>`:""}<div class="meta">${esc(o.date||d.data)} · ${esc(o.ini)}${o.fim?" às "+esc(o.fim):""}${o.end?" · "+esc(o.end):""}</div></div>`).join(""):`<div class="meta">Nada programado para você hoje.</div>`;
   h+=`</section>`;
   // 4 relatório do dia
-  h+=`<section class="card"><h2><span class="n">4</span>Relatório do dia</h2>`;
+  h+=`<section class="card"><h2>Relatório do dia</h2>`;
   if(!st.ms.length&&!u.start)h+=`<div class="meta">Nenhuma missão registrada ainda. Toque em Nova missão quando começar.</div>`;
   for(const m of st.ms){const ps=m.passos,nx=nextStep(m);
     const fx=[["Tipo de operação",m.optipo],["Nome da operação",m.titulo],["Local",m.local],ps.saida?["Saída do COR",ps.saida]:null,["Início",ps.inicio],["Observação",m.obs],ps.fim?["Encerramento",ps.fim]:null,m.obsFim?["Obs. do encerramento",m.obsFim]:null].filter(x=>x&&x[1]);
@@ -233,7 +227,7 @@ function render(){
   h+=u.start?`<div class="op"><b>Missão ${st.ms.length+1}</b>${startForm()}</div>`:`<button class="btn" type="button" data-start="novo">+ Nova missão</button>`;
   h+=`</section>`;
   // 4 saída
-  h+=`<section class="card ${st.saida?"done":""}"><h2><span class="n">${st.saida?"✓":"5"}</span>Encerrar o plantão</h2>`;
+  h+=`<section class="card ${st.saida?"done":""}"><h2>${st.saida?'<span class="n">✓</span>':""}Encerrar o plantão</h2>`;
   if(st.saida)h+=`<div>Saída às <b>${esc(st.saida.hora)}</b></div>`;
   else h+=`<label>Horário<input type="time" id="sHora" value="${esc(u.sHora||dflt)}"></label><label style="display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:500"><input type="checkbox" id="sAlmox" style="width:22px;min-height:22px" ${u.sAlmox===false?"":"checked"}> Drone entregue no almoxarifado</label><label>Observação (opcional)<input id="sObs" value="${esc(u.sObs||"")}"></label><button class="btn" data-act="saida" type="button">Encerrar plantão</button>`;
   h+=`</section>`;
@@ -314,11 +308,11 @@ function confirmBox(t){return window.confirm(t)}
 document.addEventListener("click",async ev=>{
   const t=ev.target.closest("button,a");if(!t||!S.d)return;
   if(t.dataset.copy!=null){copy(t.dataset.copy);return}
-  if(t.id==="refresh"){t.textContent="…";keep();pump();if(S.d&&!S.d.retro&&S.d.hoje!==hojeLocal()){S.date=null;S.ui={}}const ok=await fetchDay(S.date);const rb=$("refresh");if(rb)rb.textContent="Atualizar";if(ok)toast("Atualizado.");return}
+  if(t.id==="refresh"){t.textContent="…";keep();pump();if(S.d&&!S.d.retro&&S.d.hoje!==hojeLocal()){S.date=null;S.ui={}}if(await fetchDay(S.date))toast("Atualizado.");else t.textContent="Atualizar";return}
   if(t.dataset.dia){const x=t.dataset.dia;if(x===S.date)return;keep();S.date=x;S.ui={};
     if(S.days[x]){S.d=withPend(S.days[x]);render()}else{S.d=Object.assign({},S.d,{data:x,dia:"",retro:x!==S.d.hoje,minhas:[],diario:[],plantao:"",_load:true});render()}
     fetchDay(x);return}
-  if(t.id==="sair"){if(S.q.length&&!confirmBox("Ainda há registros não enviados. Se sair agora, eles serão perdidos. Sair mesmo assim?"))return;api("logout",S.token).catch(()=>{});store(KEY,null);store(DKEY,null);store(QKEY,null);S={token:null,d:null,ui:{},busy:false,date:null,days:{},q:[],pumping:false,offline:false};showLogin();return}
+  if(t.id==="sair"){if(S.q.length&&!confirmBox("Ainda há registros não enviados. Se sair agora, eles serão perdidos. Sair mesmo assim?"))return;api("logout",S.token).catch(()=>{});store(KEY,null);store(DKEY,null);store(QKEY,null);S={token:null,d:null,ui:{},busy:false,date:null,days:{},q:[]};showLogin();return}
   keep();const u=S.ui;
   if(t.dataset.ck!=null){u.items[+t.dataset.ck].ok=t.dataset.v==="1";render();return}
   if(t.id==="irHoje"||(t.dataset.start!=null&&S.d&&S.d.data!==hojeLocal()&&(!S.d.retro||janelaCont(S.d))&&confirmBox(`Já é dia ${hojeLocal().slice(0,5)}. A nova missão vai para hoje.\n\nOK = criar em hoje\nCancelar = lançar em ${S.d.data.slice(0,5)} (conta como alteração posterior)`))){const abre=t.dataset.start!=null;S.date=null;S.ui=abre?{start:true}:{};S.d=Object.assign({},S.d,{data:hojeLocal(),dia:"",retro:false,minhas:[],diario:[],plantao:"",_load:true});render();await fetchDay(null);if(abre&&S.d&&!S.d._load){S.ui.start=true;render()}return}
