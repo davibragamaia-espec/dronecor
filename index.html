@@ -73,6 +73,19 @@ details summary{cursor:pointer;color:var(--orInk);font-weight:600;min-height:32p
 .msg{white-space:pre-wrap;font:inherit;font-size:14px;margin:0;background:var(--bg);border-radius:10px;padding:10px 12px;max-height:340px;overflow:auto}
 .pend{display:inline-block;font-size:12px;font-weight:700;color:var(--orInk)}
 .fila{background:rgba(255,255,255,.2);border-radius:10px;padding:6px 10px;font-size:13px;margin-top:8px}
+.esc{display:grid;gap:0}
+.esc .dd{display:grid;grid-template-columns:62px 1fr;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.esc .dd:last-child{border-bottom:0}
+.esc .dt{font-weight:800;font-size:18px;line-height:1.1}.esc .dt small{display:block;font-weight:600;font-size:12px;color:var(--mute)}
+.esc .dd.hj{background:var(--soft);border-radius:10px;padding-left:8px;padding-right:8px}
+.esc .dd.off{opacity:.7}.esc .dd.off .tx{text-decoration:none}
+.esc .tx{font-size:15px;font-weight:600}
+.mnav{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;gap:8px;text-align:center}
+.mnav button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:20px}
+.mnav button:disabled{opacity:.35}
+.mnav b{font-size:18px}
+.big{font-size:28px;font-weight:800;color:var(--orInk)}
+header .btns{display:flex;gap:6px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -153,7 +166,7 @@ async function start(){
   await fetchDay(null,true);pump();
 }
 async function showLogin(msg){
-  $("app").innerHTML=`<div class="login card"><h2>Piloto · Drone COR</h2><p class="meta">Entre com seu nome e o PIN que o Davi te passou. O celular fica conectado.</p>
+  $("app").innerHTML=`<div class="login card"><h2>Piloto · Drone COR</h2><p class="meta">Entre com seu nome e seu PIN.</p>
   <label>Nome<select id="lNome"><option value="">Carregando…</option></select></label>
   <label>PIN<input id="lPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6"></label>
   <p class="err" id="lErr">${esc(msg||"")}</p><button class="btn" id="lGo" type="button">Entrar</button></div>`;
@@ -179,11 +192,31 @@ function nextStep(m){return STEP.slice(0,2).find(([k])=>!m.passos[k])}
 function rotDia(x,hoje){if(!hoje||x===hoje)return"Hoje";const k=s=>{const[d,m,y]=s.split("/");return new Date(+y,m-1,+d)};const n=Math.round((k(hoje)-k(x))/864e5);if(n===1)return"Ontem";return["dom","seg","ter","qua","qui","sex","sáb"][k(x).getDay()]}
 function safeRender(){const a=document.activeElement;if(a&&a.closest&&a.closest("#app")&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)){S.dirty=true;return}S.dirty=false;keep();render()}
 document.addEventListener("focusout",()=>setTimeout(()=>{if(S.dirty&&S.d)safeRender()},50));
+/* ---------- escala do mês ---------- */
+const DSEM={domingo:"dom",segunda:"seg","terça":"ter",quarta:"qua",quinta:"qui",sexta:"sex","sábado":"sáb"};
+const PILL={normal:["Plantão",""],extra:["Extra","ok"],entra:["Cobre","ok"],sai:["Não trabalha",""],falta:["Falta","bad"]};
+async function loadEsc(mes){S.escMes=mes||S.escMes||"";S.escLoad=true;renderEsc();
+  try{const e=await api("getEscala",S.token,S.escMes||null);S.esc=e;S.escMes=e.mes;S.escErr=""}
+  catch(err){if(String(err.message).includes("SESSAO")){sessaoExpirou();return}S.escErr="Não consegui abrir a escala. Verifique a conexão e tente de novo."}
+  S.escLoad=false;if(S.view==="escala")renderEsc()}
+function renderEsc(){
+  const e=S.esc&&S.esc.mes===S.escMes?S.esc:null,nome=(S.d&&S.d.piloto)||(e&&e.piloto)||"";
+  let h=`<header><div class="row"><div><h1>Minha escala</h1><div class="sub">${esc(nome)}</div></div><div class="btns"><button type="button" id="escVolta">Voltar</button></div></div></header><main>`;
+  if(!e){h+=`<div class="card"><div class="meta">${S.escErr?esc(S.escErr):"Carregando a escala…"}</div>${S.escErr?`<button class="btn sec" type="button" id="escTenta">Tentar de novo</button>`:""}</div></main>`;$("app").innerHTML=h;return}
+  const i=e.meses.indexOf(e.mes),prev=i>0?e.meses[i-1]:"",next=i>=0&&i<e.meses.length-1?e.meses[i+1]:"";
+  h+=`<section class="card"><div class="mnav"><button type="button" data-mes="${esc(prev)}" ${prev?"":"disabled"} aria-label="Mês anterior">‹</button><b>${esc(e.nome)}</b><button type="button" data-mes="${esc(next)}" ${next?"":"disabled"} aria-label="Próximo mês">›</button></div>`;
+  h+=`<div class="meta" style="text-align:center"><span class="big">${e.total}</span> ${e.total===1?"plantão":"plantões"} no mês${S.escLoad?" · atualizando…":""}</div></section>`;
+  h+=`<section class="card"><h2>Dias</h2>`;
+  if(!e.dias.length)h+=`<div class="meta">Nenhum plantão seu na escala deste mês.</div>`;
+  else h+=`<div class="esc">${e.dias.map(x=>{const tr=/^Troca/.test(x.txt),pl=x.tipo==="entra"?[tr?"Troca":"Cobertura","ok"]:x.tipo==="sai"?[tr?"Troca":"Não trabalha",""]:(PILL[x.tipo]||["",""]),so=x.tipo==="normal"||x.tipo==="extra";return `<div class="dd${x.data===e.hoje?" hj":""}${x.trab?"":" off"}"><div class="dt">${esc(x.data.slice(0,5))}<small>${esc(DSEM[x.dia]||x.dia)}${x.data===e.hoje?" · hoje":""}</small></div><div><span class="pill ${pl[1]}">${esc(pl[0])}</span>${so?"":`<div class="tx">${esc(x.txt.replace(/^Troca: /,""))}</div>`}</div></div>`}).join("")}</div>`;
+  h+=`</section><div class="meta" style="text-align:center">Dúvidas ou trocas: fale com a coordenação.</div></main>`;
+  $("app").innerHTML=h}
 function render(){
+  if(S.view==="escala")return renderEsc();
   const d=S.d,st=stateOf(d),u=S.ui;
   const startedRows=new Set(st.ms.map(m=>String(m.row)));
   const nq=S.q.length,dflt=d.retro?"":nowHM();
-  let h=`<header><div class="row"><div><h1>Olá, ${esc(d.piloto)}</h1><div class="sub">${esc(d.dia)}, ${esc(d.data)}${d.plantao?` · Plantão: ${esc(d.plantao)}`:""}</div></div><button type="button" id="refresh">Atualizar</button></div>${nq?`<div class="fila">⏳ ${nq} registro${nq>1?"s":""} ${S.offline?"aguardando conexão. Serão enviados sozinhos.":"sendo enviado"+(nq>1?"s":"")+"…"}</div>`:""}</header>`;
+  let h=`<header><div class="row"><div><h1>Olá, ${esc(d.piloto)}</h1><div class="sub">${esc(d.dia)}, ${esc(d.data)}${d.plantao?` · Plantão: ${esc(d.plantao)}`:""}</div></div><div class="btns"><button type="button" id="escBtn">Escala</button><button type="button" id="refresh">Atualizar</button></div></div>${nq?`<div class="fila">⏳ ${nq} registro${nq>1?"s":""} ${S.offline?"aguardando conexão. Serão enviados sozinhos.":"sendo enviado"+(nq>1?"s":"")+"…"}</div>`:""}</header>`;
   h+=`<nav class="dias" aria-label="Dias">${(d.dias||[d.data]).map(x=>`<button type="button" data-dia="${esc(x)}" aria-current="${x===d.data}"><b>${esc(rotDia(x,d.hoje))}</b>${esc(x.slice(0,5))}</button>`).join("")}</nav><main>`;
   const virou=!d.retro&&d.hoje&&hojeLocal()!==d.hoje;
   if(virou)h+=`<div class="retro"><b>Já passou da meia-noite.</b> As missões abertas continuam neste dia (${esc(d.data.slice(0,5))}); encerre aqui normalmente. Nova missão vai para hoje (${esc(hojeLocal().slice(0,5))}).<div style="margin-top:8px"><button class="btn sec" type="button" id="irHoje">Ir para hoje</button></div></div>`;
@@ -308,6 +341,10 @@ function confirmBox(t){return window.confirm(t)}
 document.addEventListener("click",async ev=>{
   const t=ev.target.closest("button,a");if(!t||!S.d)return;
   if(t.dataset.copy!=null){copy(t.dataset.copy);return}
+  if(t.id==="escBtn"){keep();S.view="escala";window.scrollTo(0,0);loadEsc(S.escMes||"");return}
+  if(t.id==="escVolta"){S.view=null;render();window.scrollTo(0,0);return}
+  if(t.id==="escTenta"){loadEsc(S.escMes);return}
+  if(t.dataset.mes!=null){if(t.dataset.mes)loadEsc(t.dataset.mes);return}
   if(t.id==="refresh"){t.textContent="…";keep();pump();if(S.d&&!S.d.retro&&S.d.hoje!==hojeLocal()){S.date=null;S.ui={}}if(await fetchDay(S.date))toast("Atualizado.");else t.textContent="Atualizar";return}
   if(t.dataset.dia){const x=t.dataset.dia;if(x===S.date)return;keep();S.date=x;S.ui={};
     if(S.days[x]){S.d=withPend(S.days[x]);render()}else{S.d=Object.assign({},S.d,{data:x,dia:"",retro:x!==S.d.hoje,minhas:[],diario:[],plantao:"",_load:true});render()}
