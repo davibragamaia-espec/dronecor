@@ -13,6 +13,7 @@ body{margin:0;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif
 header{background:var(--or);color:#fff;padding:16px 16px 14px;position:sticky;top:0;z-index:5}
 header h1{margin:0;font-size:22px;letter-spacing:.2px}
 header .sub{opacity:.92;font-size:14px;margin-top:2px}
+header .row,header .fila{max-width:532px;margin-left:auto;margin-right:auto}
 header .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
 header button{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:999px;padding:8px 12px;font-size:13px;min-height:36px}
 main{padding:12px 14px 90px;max-width:560px;margin:0 auto;display:grid;gap:12px}
@@ -299,6 +300,9 @@ function mkLocal(p){const st=stateOf(S.d),m=st.ms.find(x=>String(x.n)===String(p
     case"cancelar":return Object.assign(b,{tipo:"Missão cancelada",hora:nowHM(),missao:String(p.missao),titulo:m.titulo,det:p.motivo});
     case"saida":return Object.assign(b,{tipo:"Saída",hora:h,det:(p.almox?"Drone entregue no almoxarifado.":"")+(p.obs?" "+p.obs:"")});
   }return b}
+function agoraTxt(){const d=new Date(),p=n=>String(n).padStart(2,"0");return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`}
+function pegaGps(){return new Promise(res=>{if(!navigator.geolocation)return res("sem GPS (aparelho)");let ok=false;const fim=v=>{if(!ok){ok=true;clearTimeout(t);res(v)}};const t=setTimeout(()=>fim("sem GPS (tempo esgotado)"),9000);
+  try{navigator.geolocation.getCurrentPosition(p=>fim(`${p.coords.latitude.toFixed(6)},${p.coords.longitude.toFixed(6)} ±${Math.round(p.coords.accuracy)}m`),e=>fim(e&&e.code===1?"sem GPS (permissão negada)":"sem GPS (indisponível)"),{enableHighAccuracy:true,timeout:8000,maximumAge:30000})}catch(e){fim("sem GPS (indisponível)")}})}
 function send(payload){
   const d=S.d;
   const cont=janelaCont(d)&&CONT.includes(payload.tipo);
@@ -306,7 +310,9 @@ function send(payload){
     if(payload.hora!==undefined&&!payload.hora&&!["nota","cancelar"].includes(payload.tipo)){toast("Informe o horário.");return false}
     if(!confirmBox(`Você está alterando o dia ${d.data} (${d.dia}).\n\nEssa alteração fica registrada e o administrador será avisado.\n\nQuer alterar?`))return false}
   const local=mkLocal(payload);
-  S.q.push({qid:local.qid,date:d.data,payload:Object.assign({},payload,{data:d.data}),local});saveQ();
+  const it={qid:local.qid,date:d.data,t0:Date.now(),payload:Object.assign({},payload,{data:d.data,cli:agoraTxt()}),local};
+  S.q.push(it);saveQ();
+  pegaGps().then(g=>{it.payload.gps=g;saveQ();pump()});
   S.d.diario=S.d.diario.concat(local);S.ui={};render();
   toast(d.retro&&!cont?"Alteração registrada. O administrador será avisado.":"Registrado.");
   pump();return true}
@@ -315,6 +321,7 @@ async function pump(){
   try{
     while(S.q.length){
       const it=S.q[0];
+      if(it.payload.cli&&it.payload.gps===undefined){if(Date.now()-(it.t0||0)<12000){clearTimeout(pump.g);pump.g=setTimeout(pump,600);return}it.payload.gps="sem GPS (app fechado)"}
       try{const r=await api("registrar",S.token,it.payload);
         S.q.shift();saveQ();S.offline=false;
         const base=S.days[r.data]||(S.d&&S.d.data===r.data?S.d:null);
