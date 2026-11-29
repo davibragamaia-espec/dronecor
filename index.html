@@ -119,7 +119,7 @@ function waText(e){
   const ob=e.det?`\n${e.det}`:"";
   switch(e.tipo){
     case"Chegada":return `${saud(e.hora)} Chegada no COR: ${e.hora}h`+ob;
-    case"Checklist":{const l=e.det.split("\n");return `Check list ${e.drone}\n\n`+l.map(x=>x.startsWith("Obs:")?x:"* "+x).join("\n")}
+    case"Checklist":{const l=e.det.split("\n");return `Check list ${e.drone}${S.d&&S.d.piloto?` – retirado por ${S.d.piloto}`:""} às ${e.hora}h\n\n`+l.map(x=>x.startsWith("Obs:")?x:"* "+x).join("\n")}
     case"Saída do COR":return `Missão ${e.missao}: ${e.titulo}\nLocal: ${e.local}\nSaída do COR: ${e.hora}h`+ob;
     case"Início da missão":return e.optipo?`Missão ${e.missao}: ${e.titulo}\nTipo: ${e.optipo}\nLocal: ${e.local}\nInício: ${e.hora}h`+ob:`Missão ${e.missao} (${e.titulo}): início às ${e.hora}h`+ob;
     case"Fim da missão":return `Missão ${e.missao}: ${e.titulo}\nEncerrada às ${e.hora}h`+ob;
@@ -190,9 +190,12 @@ function stateOf(d){
     if(e.tipo==="Início da missão"){m.passos.inicio=e.hora;m.obs=e.det;if(!m.titulo)Object.assign(m,{titulo:e.titulo,local:e.local})}if(e.tipo==="Fim da missão")m.obsFim=e.det;if(e.optipo)m.optipo=e.optipo;if(e.tipo==="Fim da missão")m.passos.fim=e.hora;if(e.tipo==="Retorno ao COR")m.passos.retorno=e.hora;
     if(e.tipo==="Missão cancelada")m.estado="cancelada";if(e.tipo==="Nota")m.notas.push(e)});
   Object.values(ms).forEach(m=>{if(m.estado!=="cancelada"&&m.passos.fim)m.estado="encerrada"});
-  const dr={};d.diario.forEach(e=>{if(e.tipo==="Checklist"&&e.drone)dr[e.drone]={drone:e.drone,ret:e,dev:null};else if(e.tipo==="Devolução"&&e.drone&&dr[e.drone]&&!dr[e.drone].dev)dr[e.drone].dev=e});
-  const drones=Object.values(dr).sort((a,b)=>String(a.ret.hora).localeCompare(String(b.ret.hora)));
-  return{chegada:by("Chegada").pop(),check:by("Checklist").pop(),checks:by("Checklist"),drones,pend:drones.filter(x=>!x.dev),saida:by("Saída").pop(),ms:Object.values(ms).sort((a,b)=>a.n-b.n)};
+  const dr={},eu=d.emUso||{};
+  if(d.data===d.hoje)Object.keys(eu).forEach(k=>{const x=eu[k];if(x.pil===d.piloto&&x.data!==d.data)dr[k]={drone:k,ret:{hora:x.hora,data:x.data,det:""},dev:null,carry:true}});
+  d.diario.forEach(e=>{if(e.tipo==="Checklist"&&e.drone)dr[e.drone]={drone:e.drone,ret:e,dev:null};else if(e.tipo==="Devolução"&&e.drone&&dr[e.drone])dr[e.drone].dev=e});
+  const drones=Object.values(dr).sort((a,b)=>(a.carry?0:1)-(b.carry?0:1)||String(a.ret.hora).localeCompare(String(b.ret.hora)));
+  const devOk=x=>x.dev&&/^Devolvido/.test(x.dev.det);
+  return{chegada:by("Chegada").pop(),check:by("Checklist").pop(),checks:by("Checklist"),drones,pend:drones.filter(x=>!devOk(x)),saida:by("Saída").pop(),ms:Object.values(ms).sort((a,b)=>a.n-b.n)};
 }
 const STEP=[["inicio","Iniciei a missão"],["fim","Encerrar operação"],["retorno","Voltei ao COR"]];
 function nextStep(m){return STEP.slice(0,2).find(([k])=>!m.passos[k])}
@@ -239,12 +242,15 @@ function render(){
   const allDev=st.drones.length&&st.drones.every(x=>x.dev&&/^Devolvido/.test(x.dev.det));
   h+=`<section class="card ${allDev?"done":""}"><h2>${allDev?'<span class="n">✓</span>':""}Drones do dia</h2>`;
   st.drones.forEach(x=>{
-    h+=`<div class="drn"><div><b>${esc(x.drone)}</b> <span class="meta">· retirado às ${esc(x.ret.hora)}${String(x.ret.det).includes("❌")?" · ⚠️ checklist com problema":""}</span></div>`;
-    if(x.dev){const ok=/^Devolvido/.test(x.dev.det);h+=`<div class="${ok?"okt":"badt"}">${ok?"✅ Devolvido":"⚠️ Não devolvido"} às ${esc(x.dev.hora)}${x.dev.det.includes(" — ")?" · "+esc(x.dev.det.split(" — ").slice(1).join(" — ")):""}</div>`}
+    h+=`<div class="drn"><div><b>${esc(x.drone)}</b> <span class="meta">· retirado por ${esc(d.piloto)}${x.carry?" em "+esc(String(x.ret.data).slice(0,5)):""} às ${esc(x.ret.hora)}${String(x.ret.det).includes("❌")?" · ⚠️ checklist com problema":""}</span></div>`;
+    const okd=x.dev&&/^Devolvido/.test(x.dev.det);
+    if(x.dev)h+=`<div class="${okd?"okt":"badt"}">${okd?"✅ Devolvido":"⚠️ Não devolvido"} às ${esc(x.dev.hora)}${x.dev.det.includes(" — ")?" · "+esc(x.dev.det.split(" — ").slice(1).join(" — ")):""}</div>`;
+    if(okd){}
     else if(u.devOpen===x.drone)h+=`<div style="display:grid;gap:10px;margin-top:8px"><div class="row2"><label>Horário<input type="time" id="dHora" value="${esc(u.dHora||(d.retro?"":nowHM()))}"></label><label>Observação<input id="dObs" value="${esc(u.dObs||"")}" placeholder="Obrigatória se não devolveu"></label></div><div class="row2"><button class="btn" type="button" data-act="dev" data-drone="${esc(x.drone)}" data-v="1">Devolvido</button><button class="btn sec" type="button" data-act="dev" data-drone="${esc(x.drone)}" data-v="0">Não devolvido</button></div><button class="btn sec" type="button" data-act="nodev">Voltar</button></div>`;
     else h+=`<button class="btn sec" type="button" data-act="devopen" data-drone="${esc(x.drone)}" style="margin-top:8px">Registrar devolução</button>`;
     h+=`</div>`});
-  const emUso=st.pend.map(x=>x.drone),livres=d.drones.filter(x=>!emUso.includes(x));
+  const eu=d.emUso||{},outros=Object.keys(eu).filter(k=>eu[k].pil!==d.piloto),emUso=st.pend.map(x=>x.drone).concat(outros),livres=d.drones.filter(x=>!emUso.includes(x));
+  if(outros.length&&d.data===d.hoje)h+=`<div class="meta" style="margin-top:8px">Em uso por outro operador: ${outros.map(k=>esc(k)+" ("+esc(eu[k].pil)+")").join(", ")}</div>`;
   if(st.drones.length&&!u.recheck)h+=livres.length?`<button class="btn sec" type="button" data-act="recheck">Retirar outro drone</button>`:"";
   else{
     const sug=(d.minhas.find(o=>o.dr)||{}).dr||"",drv=u.drone&&livres.includes(u.drone)?u.drone:(livres.includes(sug)?sug:"");
