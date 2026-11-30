@@ -339,14 +339,17 @@ function startForm(){const u=S.ui,d=S.d,tipos=d.tipos||[];
   <label>Início<input type="time" id="mHora" value="${esc(u.mHora||(S.d.retro?"":nowHM()))}"></label>
   <label>Observação (opcional)<input id="mObs" value="${esc(u.mObs||"")}"></label>
   <div class="row2"><button class="btn" type="button" data-act="missao" data-row="${esc(u.mRow||"")}">Iniciar missão</button><button class="btn sec" type="button" data-act="nostart">Voltar</button></div></div>`}
+function simgVal(u){return u.pImg==="nao"?String(u.pMot==="Outro"?(u.pOutro||""):(u.pMot||"")).trim().slice(0,100):""}
+function imgForm(u){const nao=u.pImg==="nao",M=["Chuva no local","Defeito no equipamento","Vento forte","Neblina / baixa visibilidade","Espaço aéreo não autorizado","Interferência de sinal / GPS","Bateria insuficiente"];
+  return `<div style="display:grid;gap:8px"><div class="item" style="border:0;padding:0"><span style="font-weight:600">Imagens registradas?</span><span class="tg"><button type="button" style="font-size:15px;padding:0 12px" data-act="img" data-v="sim" aria-pressed="${!nao}">✅ Sim</button><button type="button" style="font-size:15px;padding:0 12px" data-act="img" data-v="nao" aria-pressed="${nao}">❌ Não</button></span></div>${nao?`<label>Motivo<select id="pMot"><option value="">Escolha o motivo…</option>${M.map(x=>`<option${u.pMot===x?" selected":""}>${x}</option>`).join("")}<option value="Outro"${u.pMot==="Outro"?" selected":""}>Outro motivo (escrever)</option></select></label>${u.pMot==="Outro"?`<label>Qual o motivo?<input id="pOutro" maxlength="100" value="${esc(u.pOutro||"")}" placeholder="Descreva o motivo"></label>`:""}`:""}</div>`}
 function missionForm(m,k){const u=S.ui;
   const back=`<button class="btn sec" type="button" data-act="nomact">Voltar</button>`;
   if(k==="nota")return `<div style="display:grid;gap:10px"><label>Observação<textarea id="nTxt" placeholder="Ex.: pediram para verificar bolsões de água">${esc(u.nTxt||"")}</textarea></label><div class="row2"><button class="btn" type="button" data-act="nota" data-m="${m.n}">Registrar</button>${back}</div></div>`;
   if(k==="cancel")return `<div style="display:grid;gap:10px"><label>Motivo<input id="xObs" value="${esc(u.xObs||"")}" placeholder="Ex.: sem motoristas e viaturas"></label><div class="row2"><button class="btn bad" type="button" data-act="cancelar" data-m="${m.n}">Cancelar missão</button>${back}</div></div>`;
   const lbl=(STEP.find(x=>x[0]===k)||[k,k])[1];
-  return `<div style="display:grid;gap:10px"><div class="row2"><label>Horário<input type="time" id="pHora" value="${esc(u.pHora||(S.d.retro?"":nowHM()))}"></label><label>Observação (opcional)<input id="pObs" value="${esc(u.pObs||"")}"></label></div><div class="row2"><button class="btn" type="button" data-act="passo" data-k="${k}" data-m="${m.n}">${esc(lbl)}</button>${back}</div></div>`}
+  return `<div style="display:grid;gap:10px"><div class="row2"><label>Horário<input type="time" id="pHora" value="${esc(u.pHora||(S.d.retro?"":nowHM()))}"></label><label>Observação (opcional)<input id="pObs" value="${esc(u.pObs||"")}"></label></div>${k==="fim"?imgForm(u):""}<div class="row2"><button class="btn" type="button" data-act="passo" data-k="${k}" data-m="${m.n}">${esc(lbl)}</button>${back}</div></div>`}
 function keep(){const u=S.ui,v=id=>{const e=$(id);return e?e.value:undefined};
-  for(const[id,k]of[["cHora","cHora"],["kObs","kObs"],["mTipo","mTipo"],["mTit","mTit"],["mLoc","mLoc"],["mHora","mHora"],["mDrone","mDrone"],["mObs","mObs"],["pHora","pHora"],["pObs","pObs"],["nTxt","nTxt"],["xObs","xObs"],["sHora","sHora"],["sObs","sObs"],["dHora","dHora"],["dObs","dObs"],["kDrone","drone"]]){const x=v(id);if(x!==undefined)u[k]=x}
+  for(const[id,k]of[["cHora","cHora"],["kObs","kObs"],["mTipo","mTipo"],["mTit","mTit"],["mLoc","mLoc"],["mHora","mHora"],["mDrone","mDrone"],["mObs","mObs"],["pHora","pHora"],["pObs","pObs"],["pMot","pMot"],["pOutro","pOutro"],["nTxt","nTxt"],["xObs","xObs"],["sHora","sHora"],["sObs","sObs"],["dHora","dHora"],["dObs","dObs"],["kDrone","drone"]]){const x=v(id);if(x!==undefined)u[k]=x}
   document.querySelectorAll("[data-ckobs]").forEach(e=>{u.items[+e.dataset.ckobs].obs=e.value});
   document.querySelectorAll("[data-dkobs]").forEach(e=>{if(u.dItems)u.dItems[+e.dataset.dkobs].obs=e.value});
 }
@@ -355,7 +358,7 @@ function mkLocal(p){const st=stateOf(S.d),m=st.ms.find(x=>String(x.n)===String(p
     case"chegada":return Object.assign(b,{tipo:"Chegada",hora:h,det:p.obs||""});
     case"checklist":return Object.assign(b,{tipo:"Checklist",hora:h,drone:p.drone,det:p.itens.map(i=>i.n+" - "+(i.ok?"✅":"❌"+(i.obs?" ("+i.obs+")":""))).join("\n")+(p.obs?"\nObs: "+p.obs:"")});
     case"missao":return Object.assign(b,{tipo:"Início da missão",hora:h,missao:String(st.ms.length+1),titulo:String(p.titulo).trim(),local:String(p.local).trim(),optipo:p.optipo,det:p.obs||""});
-    case"fim":case"inicio":case"retorno":return Object.assign(b,{tipo:{fim:"Fim da missão",inicio:"Início da missão",retorno:"Retorno ao COR"}[p.tipo],hora:h,missao:String(p.missao),titulo:m.titulo,local:m.local,optipo:m.optipo||"",det:p.obs||""});
+    case"fim":case"inicio":case"retorno":return Object.assign(b,{tipo:{fim:"Fim da missão",inicio:"Início da missão",retorno:"Retorno ao COR"}[p.tipo],hora:h,missao:String(p.missao),titulo:m.titulo,local:m.local,optipo:m.optipo||"",det:[p.obs||"",p.simg?"Sem imagens: "+p.simg:""].filter(Boolean).join(" · ")});
     case"nota":return Object.assign(b,{tipo:"Nota",hora:nowHM(),missao:String(p.missao),titulo:m.titulo,det:p.texto});
     case"cancelar":return Object.assign(b,{tipo:"Missão cancelada",hora:nowHM(),missao:String(p.missao),titulo:m.titulo,det:p.motivo});
     case"devolucao":return Object.assign(b,{tipo:"Devolução",hora:h,drone:p.drone,det:(p.devolvido===false?"Não devolvido":"Devolvido")+(p.obs?" — "+p.obs:"")+((p.itens||[]).length?"\n"+p.itens.map(i=>i.n+" - "+(i.ok?"✅":"❌"+(i.obs?" ("+i.obs+")":""))).join("\n"):"")});
@@ -420,12 +423,13 @@ document.addEventListener("click",async ev=>{
     fetchDay(x);return}
   if(t.id==="sair"){if(S.q.length&&!confirmBox("Ainda há registros não enviados. Se sair agora, eles serão perdidos. Sair mesmo assim?"))return;api("logout",S.token).catch(()=>{});store(KEY,null);store(DKEY,null);store(QKEY,null);S={token:null,d:null,ui:{},busy:false,date:null,days:{},q:[]};showLogin();return}
   keep();const u=S.ui;
+  if(t.dataset.act==="img"){u.pImg=t.dataset.v;if(u.pImg!=="nao"){u.pMot="";u.pOutro=""}render();return}
   if(t.dataset.ck!=null){u.items[+t.dataset.ck].ok=t.dataset.v==="1";render();return}
   if(t.dataset.dk!=null){u.dItems[+t.dataset.dk].ok=t.dataset.v==="1";render();return}
   if(t.id==="irHoje"||(t.dataset.start!=null&&S.d&&S.d.data!==hojeLocal()&&(!S.d.retro||janelaCont(S.d))&&confirmBox(`Já é dia ${hojeLocal().slice(0,5)}. A nova missão vai para hoje.\n\nOK = criar em hoje\nCancelar = lançar em ${S.d.data.slice(0,5)} (conta como alteração posterior)`))){const abre=t.dataset.start!=null;S.date=null;S.ui=abre?{start:true}:{};S.d=Object.assign({},S.d,{data:hojeLocal(),dia:"",retro:false,minhas:[],diario:[],plantao:"",_load:true});render();await fetchDay(null);if(abre&&S.d&&!S.d._load){S.ui.start=true;render()}return}
   if(t.dataset.start!=null){u.start=true;u.mTipo="";u.mLoc="";u.mTit="";u.mRow="";render();return}
   if(t.dataset.prog!=null){const o=S.d.minhas[+t.dataset.prog];u.mTipo=(S.d.tipos||[]).includes(o.tipo)?o.tipo:u.mTipo;u.mTit=o.ev;u.mLoc=o.end;u.mRow=o.row;render();return}
-  if(t.dataset.mact){u.mAct={n:t.dataset.m,k:t.dataset.mact};u.pHora=null;u.pObs="";render();return}
+  if(t.dataset.mact){u.mAct={n:t.dataset.m,k:t.dataset.mact};u.pHora=null;u.pObs="";u.pImg="sim";u.pMot="";u.pOutro="";render();return}
   const a=t.dataset.act;if(!a)return;
   if(a==="recheck"){u.recheck=true;u.items=null;u.drone="";render();return}
   if(a==="norecheck"){u.recheck=false;render();return}
@@ -446,12 +450,12 @@ document.addEventListener("click",async ev=>{
   if(a==="checklist"){if(!u.drone){toast("Escolha o drone.");return}const bad=u.items.find(i=>!i.ok&&!i.obs.trim());if(bad){toast(`Diga o que há com: ${bad.n}`);return}return send({tipo:"checklist",drone:u.drone,itens:u.items,obs:u.kObs,hora:S.d.retro?(prompt("Horário do checklist (HH:MM):","")||""):nowHM()})}
   if(a==="missao"){if(!u.mTipo){toast("Escolha o tipo de operação.");return}if(!String(u.mTit||"").trim()){toast("Diga o nome da operação.");return}if(!String(u.mLoc||"").trim()){toast("Diga o local.");return}
     return send({tipo:"missao",optipo:u.mTipo,titulo:u.mTit,local:u.mLoc,hora:u.mHora||"",obs:u.mObs,row:t.dataset.row||""})}
-  if(a==="passo"){const mm=stateOf(S.d).ms.find(x=>String(x.n)===String(t.dataset.m));if(t.dataset.k==="fim"&&mm&&mm.passos.inicio&&u.pHora&&u.pHora<mm.passos.inicio&&!confirmBox(`O encerramento (${u.pHora}) está antes do início (${mm.passos.inicio}). A missão passou da meia-noite?\n\nOK = sim, registrar assim.`))return;return send({tipo:t.dataset.k,missao:t.dataset.m,hora:u.pHora||"",obs:u.pObs})}
+  if(a==="passo"){if(t.dataset.k==="fim"&&u.pImg==="nao"&&!simgVal(u)){toast(u.pMot==="Outro"?"Escreva o motivo de não ter imagens.":"Escolha o motivo de não ter imagens.");const f=$(u.pMot==="Outro"?"pOutro":"pMot");f&&f.focus();return}const mm=stateOf(S.d).ms.find(x=>String(x.n)===String(t.dataset.m));if(t.dataset.k==="fim"&&mm&&mm.passos.inicio&&u.pHora&&u.pHora<mm.passos.inicio&&!confirmBox(`O encerramento (${u.pHora}) está antes do início (${mm.passos.inicio}). A missão passou da meia-noite?\n\nOK = sim, registrar assim.`))return;return send({tipo:t.dataset.k,missao:t.dataset.m,hora:u.pHora||"",obs:u.pObs,simg:t.dataset.k==="fim"?simgVal(u):""})}
   if(a==="nota"){if(!String(u.nTxt||"").trim()){toast("Escreva a observação.");return}return send({tipo:"nota",missao:t.dataset.m,texto:u.nTxt})}
   if(a==="cancelar"){if(!String(u.xObs||"").trim()){toast("Diga o motivo.");return}return send({tipo:"cancelar",missao:t.dataset.m,motivo:u.xObs})}
   if(a==="saida"){const at=stateOf(S.d).ms.filter(m=>m.estado==="ativa");if(at.length&&!confirmBox(`Missão ainda não encerrada: ${at.map(m=>"Missão "+m.n).join(", ")}. Encerrar o plantão assim mesmo?`))return;const pd=stateOf(S.d).pend;if(pd.length&&!confirmBox(`Falta registrar a devolução: ${pd.map(x=>x.drone).join(", ")}.\n\nEncerrar o plantão assim mesmo?`))return;return send({tipo:"saida",hora:u.sHora||"",obs:u.sObs,forcar:true})}
 });
-document.addEventListener("change",ev=>{if(!S.d)return;if(ev.target.id==="kDrone")keep();if(ev.target.id==="mTipo")keep();});
+document.addEventListener("change",ev=>{if(!S.d)return;if(ev.target.id==="kDrone")keep();if(ev.target.id==="mTipo")keep();if(ev.target.id==="pMot"){keep();render();}});
 start();
 </script>
 </body>
