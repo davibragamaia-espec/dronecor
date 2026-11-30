@@ -4,6 +4,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Piloto · Drone COR</title>
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script src="fb-config.js"></script>
 <meta charset="utf-8">
 <meta name="theme-color" content="#ff5a1f">
 <style>
@@ -89,6 +94,7 @@ details summary{cursor:pointer;color:var(--orInk);font-weight:600;min-height:32p
 header .btns{display:flex;gap:6px}
 .drn{padding:10px 0;border-bottom:1px solid var(--line)}.drn:last-of-type{border-bottom:0}
 .okt{color:var(--ok);font-weight:600;margin-top:4px}.badt{color:var(--bad,#c0392b);font-weight:600;margin-top:4px}
+.tip{border-left:5px solid var(--or)}.tip .btn{margin-top:10px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -169,7 +175,10 @@ async function start(){
   const h=hojeLocal();S.date=h;
   if(S.days[h]){S.d=withPend(S.days[h]);render()}
   await fetchDay(null,true);pump();
+  ligarPush(false);abrirLink();
 }
+function abrirLink(){const q=new URLSearchParams(location.search);if(q.get("v")==="escala"&&S.d){S.view="escala";loadEsc("")}
+  if(location.search)try{history.replaceState(null,"",location.pathname)}catch(e){}}
 async function showLogin(msg){
   $("app").innerHTML=`<div class="login card"><h2>Piloto · Drone COR</h2><p class="meta">Entre com seu nome e seu PIN.</p>
   <label>Nome<select id="lNome"><option value="">Carregando…</option></select></label>
@@ -178,7 +187,7 @@ async function showLogin(msg){
   try{const ps=await api("listPilots");$("lNome").innerHTML=`<option value="">Escolha…</option>`+ps.map(p=>`<option>${esc(p)}</option>`).join("")}catch(e){$("lErr").textContent="Sem conexão com a planilha. Tente de novo."}
   $("lGo").onclick=async()=>{const n=$("lNome").value,p=$("lPin").value.trim();if(!n||!p){$("lErr").textContent="Escolha o nome e digite o PIN.";return}
     $("lGo").disabled=true;$("lGo").textContent="Entrando…";
-    try{const r=await api("login",n,p);S.token=r.token;store(KEY,r.token);S.date=null;const d=await api("getDay",S.token,null);setDay(d);render();pump()}catch(e){$("lErr").textContent=e.message;$("lGo").disabled=false;$("lGo").textContent="Entrar"}};
+    try{const r=await api("login",n,p);S.token=r.token;store(KEY,r.token);S.date=null;const d=await api("getDay",S.token,null);setDay(d);render();pump();ligarPush(false);abrirLink()}catch(e){$("lErr").textContent=e.message;$("lGo").disabled=false;$("lGo").textContent="Entrar"}};
 }
 function showErr(e){$("app").innerHTML=`<div class="login card"><h2>Não deu para abrir</h2><p class="meta">${esc(e.message)}</p><button class="btn" onclick="start()">Tentar de novo</button></div>`}
 
@@ -221,6 +230,30 @@ function renderEsc(){
   else h+=`<div class="esc">${e.dias.map(x=>{const tr=/^Troca/.test(x.txt),pl=x.tipo==="entra"?[tr?"Troca":"Cobertura","ok"]:x.tipo==="sai"?[tr?"Troca":"Não trabalha",""]:(PILL[x.tipo]||["",""]),so=x.tipo==="normal"||x.tipo==="extra";return `<div class="dd${x.data===e.hoje?" hj":""}${x.trab?"":" off"}"><div class="dt">${esc(x.data.slice(0,5))}<small>${esc(DSEM[x.dia]||x.dia)}${x.data===e.hoje?" · hoje":""}</small></div><div><span class="pill ${pl[1]}">${esc(pl[0])}</span>${so?"":`<div class="tx">${esc(x.txt.replace(/^Troca: /,""))}</div>`}</div></div>`}).join("")}</div>`;
   h+=`</section><div class="meta" style="text-align:center">Dúvidas ou trocas: fale com a coordenação.</div></main>`;
   $("app").innerHTML=h}
+/* ---------- app instalável e notificações ---------- */
+let swReg=null,instEv=null,fbP=null;
+const STANDALONE=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").then(r=>{swReg=r;if(S.token)ligarPush(false)}).catch(()=>{});
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();instEv=e;if(S.d)safeRender()});
+addEventListener("appinstalled",()=>{instEv=null;toast("App instalado ✅");if(S.d)safeRender()});
+function pushOk(){return "Notification" in window&&"serviceWorker" in navigator&&!!(window.FB_CFG&&FB_CFG.apiKey)}
+function fbLoad(){if(fbP)return fbP;const ld=src=>new Promise((ok,no)=>{const e=document.createElement("script");e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
+  fbP=ld("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js").then(()=>ld("https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js")).then(()=>{if(!firebase.apps.length)firebase.initializeApp(FB_CFG);return firebase.messaging()}).catch(e=>{fbP=null;throw e});return fbP}
+async function ligarPush(pedir){
+  if(!pushOk()||!S.token||Notification.permission==="denied")return;
+  if(Notification.permission!=="granted"){if(!pedir)return;const r=await Notification.requestPermission();if(r!=="granted"){if(S.d)safeRender();return}}
+  try{const reg=swReg||await navigator.serviceWorker.ready,m=await fbLoad(),tk=await m.getToken({vapidKey:FB_VAPID,serviceWorkerRegistration:reg});
+    const quem=(S.d&&S.d.piloto)||"";
+    if(tk&&load("pilotoCOR_fcm")!==tk+"|"+quem){const ap=(navigator.userAgent.match(/\(([^)]+)\)/)||[])[1]||"";await api("registrarDispositivo",S.token,tk,ap);store("pilotoCOR_fcm",tk+"|"+quem)}
+    if(!ligarPush.on){ligarPush.on=1;m.onMessage(p=>{const n=p.notification||p.data||{};toast((n.title?n.title+" — ":"")+(n.body||""),7000);fetchDay(S.date,true)})}
+    if(pedir)toast("Notificações ativadas ✅")}
+  catch(e){if(pedir)toast("Não consegui ativar as notificações: "+e.message,7000)}
+  if(S.d)safeRender()}
+function appCard(){let h="";const P=pushOk()?Notification.permission:"";
+  if(instEv&&!STANDALONE)h+=`<section class="card tip"><b>📲 Instale o app no celular</b><div class="meta">Fica com ícone na tela inicial, abre em tela cheia e funciona sem internet.</div><button class="btn" type="button" data-act="instalar">Instalar app</button></section>`;
+  if(P==="default")h+=`<section class="card tip"><b>🔔 Ative as notificações</b><div class="meta">Avisos de plantão, chegada, devolução de drone, missão aberta e mudança na escala.</div><button class="btn" type="button" data-act="push">Ativar notificações</button></section>`;
+  else if(P==="denied"&&!load("pilotoCOR_pushHint"))h+=`<section class="card tip"><b>🔕 Notificações bloqueadas</b><div class="meta">Para receber os avisos, libere as notificações em Configurações › Apps › ${STANDALONE?"Piloto COR":"Chrome"} › Notificações.</div><button class="btn sec" type="button" data-act="pushhint">Entendi</button></section>`;
+  return h}
 function render(){
   if(S.view==="escala")return renderEsc();
   const d=S.d,st=stateOf(d),u=S.ui;
@@ -228,6 +261,7 @@ function render(){
   const nq=S.q.length,dflt=d.retro?"":nowHM();
   let h=`<header><div class="row"><div><h1>Olá, ${esc(d.piloto)}</h1><div class="sub">${esc(d.dia)}, ${esc(d.data)}${d.plantao?` · Plantão: ${esc(d.plantao)}`:""}</div></div><div class="btns"><button type="button" id="escBtn">Escala</button><button type="button" id="refresh">Atualizar</button></div></div>${nq?`<div class="fila">⏳ ${nq} registro${nq>1?"s":""} ${S.offline?"aguardando conexão. Serão enviados sozinhos.":"sendo enviado"+(nq>1?"s":"")+"…"}</div>`:""}</header>`;
   h+=`<nav class="dias" aria-label="Dias">${(d.dias||[d.data]).map(x=>`<button type="button" data-dia="${esc(x)}" aria-current="${x===d.data}"><b>${esc(rotDia(x,d.hoje))}</b>${esc(x.slice(0,5))}</button>`).join("")}</nav><main>`;
+  h+=appCard();
   const virou=!d.retro&&d.hoje&&hojeLocal()!==d.hoje;
   if(virou)h+=`<div class="retro"><b>Já passou da meia-noite.</b> As missões abertas continuam neste dia (${esc(d.data.slice(0,5))}); encerre aqui normalmente. Nova missão vai para hoje (${esc(hojeLocal().slice(0,5))}).<div style="margin-top:8px"><button class="btn sec" type="button" id="irHoje">Ir para hoje</button></div></div>`;
   else if(d.retro&&janelaCont(d))h+=`<div class="retro"><b>Plantão de ontem.</b> Até 12h você pode encerrar missões, registrar observações e encerrar o plantão de ontem normalmente, sem aviso ao administrador. Nova missão ou chegada aqui conta como alteração posterior.</div>`;
@@ -325,6 +359,7 @@ function agoraTxt(){const d=new Date(),p=n=>String(n).padStart(2,"0");return `${
 function pegaGps(){return new Promise(res=>{if(!navigator.geolocation)return res("sem GPS (aparelho)");let ok=false;const fim=v=>{if(!ok){ok=true;clearTimeout(t);res(v)}};const t=setTimeout(()=>fim("sem GPS (tempo esgotado)"),9000);
   try{navigator.geolocation.getCurrentPosition(p=>fim(`${p.coords.latitude.toFixed(6)},${p.coords.longitude.toFixed(6)} ±${Math.round(p.coords.accuracy)}m`),e=>fim(e&&e.code===1?"sem GPS (permissão negada)":"sem GPS (indisponível)"),{enableHighAccuracy:true,timeout:8000,maximumAge:30000})}catch(e){fim("sem GPS (indisponível)")}})}
 function send(payload){
+  try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
   const d=S.d;
   const cont=janelaCont(d)&&CONT.includes(payload.tipo);
   if(d.retro&&!cont){
@@ -388,6 +423,9 @@ document.addEventListener("click",async ev=>{
   const a=t.dataset.act;if(!a)return;
   if(a==="recheck"){u.recheck=true;u.items=null;u.drone="";render();return}
   if(a==="norecheck"){u.recheck=false;render();return}
+  if(a==="instalar"){if(instEv){instEv.prompt();instEv.userChoice.finally(()=>{instEv=null;render()})}return}
+  if(a==="push"){ligarPush(true);return}
+  if(a==="pushhint"){store("pilotoCOR_pushHint","1");render();return}
   if(a==="devopen"){u.devOpen=t.dataset.drone;u.dHora="";u.dObs="";u.dItems=null;render();return}
   if(a==="nodev"){u.devOpen=null;render();return}
   if(a==="dev"){const ok=t.dataset.v==="1";if(!ok&&!String(u.dObs||"").trim()){toast("Diga por que o drone não foi devolvido.");$("dObs")&&$("dObs").focus();return}
