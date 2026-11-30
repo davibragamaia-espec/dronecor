@@ -126,12 +126,12 @@ function waText(e){
   switch(e.tipo){
     case"Chegada":return `${saud(e.hora)} Chegada no COR: ${e.hora}h`+ob;
     case"Checklist":{const l=e.det.split("\n");return `Check list ${e.drone}${S.d&&S.d.piloto?` – retirado por ${S.d.piloto}`:""} às ${e.hora}h\n\n`+l.map(x=>x.startsWith("Obs:")?x:"* "+x).join("\n")}
-    case"Saída do COR":return `Missão ${e.missao}: ${e.titulo}\nLocal: ${e.local}\nSaída do COR: ${e.hora}h`+ob;
-    case"Início da missão":return e.optipo?`Missão ${e.missao}: ${e.titulo}\nTipo: ${e.optipo}\nLocal: ${e.local}\nInício: ${e.hora}h`+ob:`Missão ${e.missao} (${e.titulo}): início às ${e.hora}h`+ob;
-    case"Fim da missão":return `Missão ${e.missao}: ${e.titulo}\nEncerrada às ${e.hora}h`+ob;
-    case"Retorno ao COR":return `Missão ${e.missao}: volta ao COR às ${e.hora}h`+ob;
+    case"Saída do COR":return `Operação ${e.missao}: ${e.titulo}\nLocal: ${e.local}\nSaída do COR: ${e.hora}h`+ob;
+    case"Início da missão":return e.optipo?`Operação ${e.missao}: ${e.titulo}\nTipo: ${e.optipo}\nLocal: ${e.local}\nInício: ${e.hora}h`+ob:`Operação ${e.missao} (${e.titulo}): início às ${e.hora}h`+ob;
+    case"Fim da missão":return `Operação ${e.missao}: ${e.titulo}\nEncerrada às ${e.hora}h`+ob;
+    case"Retorno ao COR":return `Operação ${e.missao}: volta ao COR às ${e.hora}h`+ob;
     case"Nota":return e.det;
-    case"Missão cancelada":return `Missão ${e.missao} cancelada.\n${e.det}`;
+    case"Missão cancelada":return `Operação ${e.missao} cancelada.\n${e.det}`;
     case"Devolução":{const[a0,...r]=e.det.split("\n")[0].split(" — ");return `Devolução ${e.drone}: ${a0.toLowerCase()} às ${e.hora}h${r.length?" ("+r.join(" — ")+")":""}`}
     case"Saída":return `Operação finalizada às ${e.hora}h.`+(e.det?`\n${e.det.trim()}`:"");
   }return e.det||"";
@@ -144,7 +144,7 @@ function copy(t){
 function textoDia(d){const st=stateOf(d),ls=[`Relatório do dia ${d.data} – ${d.piloto}`];
   if(st.chegada)ls.push(`Chegada no COR: ${st.chegada.hora}h`);
   st.checks.forEach(c=>ls.push(waText(c)));
-  for(const m of st.ms){if(!m.titulo)continue;const ps=m.passos,t=[`Missão ${m.n}: ${m.titulo}`];
+  for(const m of st.ms){if(!m.titulo)continue;const ps=m.passos,t=[`Operação ${m.n}: ${m.titulo}`];
     if(m.local)t.push(`Local: ${m.local}`);if(ps.inicio||ps.saida)t.push(`Início: ${ps.inicio||ps.saida}h`);if(m.obs)t.push(`Obs.: ${m.obs}`);
     m.notas.forEach(n=>t.push(`Obs. (${n.hora}h): ${n.det}`));
     if(m.estado==="cancelada"){const c=d.diario.filter(e=>e.tipo==="Missão cancelada"&&String(e.missao)===String(m.n)).pop();t.push(`Cancelada${c?" às "+c.hora+"h":""}${c&&c.det?": "+c.det:""}`)}
@@ -206,7 +206,7 @@ function stateOf(d){
   const devOk=x=>x.dev&&/^Devolvido/.test(x.dev.det);
   return{chegada:by("Chegada").pop(),check:by("Checklist").pop(),checks:by("Checklist"),drones,pend:drones.filter(x=>!devOk(x)),saida:by("Saída").pop(),ms:Object.values(ms).sort((a,b)=>a.n-b.n)};
 }
-const STEP=[["inicio","Iniciei a missão"],["fim","Encerrar operação"],["retorno","Voltei ao COR"]];
+const STEP=[["inicio","Iniciei a operação"],["fim","Encerrar operação"],["retorno","Voltei ao COR"]];
 function nextStep(m){return STEP.slice(0,2).find(([k])=>!m.passos[k])}
 function rotDia(x,hoje){if(!hoje||x===hoje)return"Hoje";const k=s=>{const[d,m,y]=s.split("/");return new Date(+y,m-1,+d)};const n=Math.round((k(hoje)-k(x))/864e5);if(n===1)return"Ontem";return["dom","seg","ter","qua","qui","sex","sáb"][k(x).getDay()]}
 function safeRender(){const a=document.activeElement;if(a&&a.closest&&a.closest("#app")&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)){S.dirty=true;return}S.dirty=false;keep();render()}
@@ -256,7 +256,7 @@ async function ligarPush(pedir){
 function appCard(){let h="";const P=pushOk()?Notification.permission:"";
   if(instEv&&!STANDALONE&&!load("pilotoCOR_instalado"))h+=`<section class="card tip"><b>📲 Instale o app no celular</b><div class="meta">Fica com ícone na tela inicial, abre em tela cheia e funciona sem internet.</div><button class="btn" type="button" data-act="instalar">Instalar app</button></section>`;
   const falta=[P==="default"?"notificações":"",GEO==="prompt"?"localização":""].filter(Boolean);
-  if(falta.length)h+=`<section class="card tip"><b>⚙️ Configure o app (1 toque)</b><div class="meta">Permita ${falta.join(" e ")} para o app funcionar completo:${P==="default"?"<br>🔔 avisos de plantão, chegada, devolução de drone, missão aberta e mudança na escala":""}${GEO==="prompt"?"<br>📍 local de cada registro":""}</div><button class="btn" type="button" data-act="perm">Permitir ${falta.join(" e ")}</button></section>`;
+  if(falta.length)h+=`<section class="card tip"><b>⚙️ Configure o app (1 toque)</b><div class="meta">Permita ${falta.join(" e ")} para o app funcionar completo:${P==="default"?"<br>🔔 avisos de plantão, chegada, devolução de drone, operação aberta e mudança na escala":""}${GEO==="prompt"?"<br>📍 local de cada registro":""}</div><button class="btn" type="button" data-act="perm">Permitir ${falta.join(" e ")}</button></section>`;
   if(P==="denied"&&!load("pilotoCOR_pushHint"))h+=`<section class="card tip"><b>🔕 Notificações bloqueadas</b><div class="meta">Para receber os avisos, libere as notificações em Configurações › Apps › ${STANDALONE?"Piloto COR":"Chrome"} › Notificações.</div><button class="btn sec" type="button" data-act="pushhint">Entendi</button></section>`;
   if(GEO==="denied")h+=`<section class="card tip"><b>📍 Localização bloqueada</b><div class="meta">Os registros estão sendo salvos sem localização. Para liberar: Configurações › Apps › ${STANDALONE?"Piloto COR":"Chrome"} › Permissões › Localização › Permitir.</div></section>`;
   return h}
@@ -269,8 +269,8 @@ function render(){
   h+=`<nav class="dias" aria-label="Dias">${(d.dias||[d.data]).map(x=>`<button type="button" data-dia="${esc(x)}" aria-current="${x===d.data}"><b>${esc(rotDia(x,d.hoje))}</b>${esc(x.slice(0,5))}</button>`).join("")}</nav><main>`;
   h+=appCard();
   const virou=!d.retro&&d.hoje&&hojeLocal()!==d.hoje;
-  if(virou)h+=`<div class="retro"><b>Já passou da meia-noite.</b> As missões abertas continuam neste dia (${esc(d.data.slice(0,5))}); encerre aqui normalmente. Nova missão vai para hoje (${esc(hojeLocal().slice(0,5))}).<div style="margin-top:8px"><button class="btn sec" type="button" id="irHoje">Ir para hoje</button></div></div>`;
-  else if(d.retro&&janelaCont(d))h+=`<div class="retro"><b>Plantão de ontem.</b> Até 12h você pode encerrar missões, registrar observações e encerrar o plantão de ontem normalmente, sem aviso ao administrador. Nova missão ou chegada aqui conta como alteração posterior.</div>`;
+  if(virou)h+=`<div class="retro"><b>Já passou da meia-noite.</b> As operações abertas continuam neste dia (${esc(d.data.slice(0,5))}); encerre aqui normalmente. Nova operação vai para hoje (${esc(hojeLocal().slice(0,5))}).<div style="margin-top:8px"><button class="btn sec" type="button" id="irHoje">Ir para hoje</button></div></div>`;
+  else if(d.retro&&janelaCont(d))h+=`<div class="retro"><b>Plantão de ontem.</b> Até 12h você pode encerrar operações, registrar observações e encerrar o plantão de ontem normalmente, sem aviso ao administrador. Nova operação ou chegada aqui conta como alteração posterior.</div>`;
   else if(d.retro)h+=`<div class="retro"><b>Você está vendo um dia anterior.</b> Pode consultar à vontade. Se registrar ou mudar algo aqui, fica marcado como alteração posterior e o administrador é avisado.</div>`;
   if(d._load){h+=`<div class="card"><div class="meta">${S.offline?"Sem conexão para abrir "+esc(d.data)+". Tente de novo quando tiver sinal.":"Carregando "+esc(d.data)+"…"}</div></div><button class="btn sec" type="button" id="sair">Sair deste celular</button></main>`;$("app").innerHTML=h;return}
   // 1 chegada
@@ -297,33 +297,34 @@ function render(){
     u.items=u.items||d.checklist.map(n=>({n,ok:true,obs:""}));
     h+=`${st.drones.length?`<div class="meta" style="margin-top:6px">Retirada de outro drone</div>`:""}<label>Drone<select id="kDrone"><option value="">Escolha…</option>${livres.map(x=>`<option${x===drv?" selected":""}>${esc(x)}</option>`).join("")}</select></label><div class="meta">Checklist na retirada</div><div>`;
     u.items.forEach((it,i)=>{h+=`<div class="item"><span>${esc(it.n)}</span><span class="tg"><button type="button" data-ck="${i}" data-v="1" aria-pressed="${it.ok}" aria-label="${esc(it.n)} ok">✅</button><button type="button" data-ck="${i}" data-v="0" aria-pressed="${!it.ok}" aria-label="${esc(it.n)} com problema">❌</button></span></div>${it.ok?"":`<input data-ckobs="${i}" placeholder="O que há com ${esc(it.n)}?" value="${esc(it.obs)}">`}`});
-    h+=`</div><label>Observação (opcional)<input id="kObs" value="${esc(u.kObs||"")}"></label><button class="btn" data-act="checklist" type="button">Registrar retirada</button>${st.drones.length?`<button class="btn sec" type="button" data-act="norecheck">Cancelar</button>`:""}`;
+    h+=`</div><label>Observação<input id="kObs" placeholder="Opcional" value="${esc(u.kObs||"")}"></label><button class="btn" data-act="checklist" type="button">Registrar retirada</button>${st.drones.length?`<button class="btn sec" type="button" data-act="norecheck">Cancelar</button>`:""}`;
   }
   h+=`</section>`;
   // 3 agenda
-  h+=`<section class="card"><h2>Missões do dia</h2>`;
+  h+=`<section class="card"><h2>Operações do dia</h2>`;
   h+=d.minhas.length?d.minhas.map(o=>`<div class="ag"><b>${esc(o.tipo||o.ev)}</b>${o.tipo&&o.ev&&o.ev!==o.tipo?`<div>${esc(o.ev)}</div>`:""}<div class="meta">${esc(o.date||d.data)} · ${esc(o.ini)}${o.fim?" às "+esc(o.fim):""}${o.end?" · "+esc(o.end):""}</div></div>`).join(""):`<div class="meta">Nada programado para você hoje.</div>`;
   h+=`</section>`;
   // 4 relatório do dia
   h+=`<section class="card"><h2>Relatório do dia</h2>`;
-  if(!st.ms.length&&!u.start)h+=`<div class="meta">Nenhuma missão registrada ainda. Toque em Nova missão quando começar.</div>`;
+  if(!st.ms.length&&!u.start)h+=`<div class="meta">Nenhuma operação registrada ainda. Toque em Nova operação quando começar.</div>`;
   for(const m of st.ms){const ps=m.passos,nx=nextStep(m);
     const fx=[["Tipo de operação",m.optipo],["Nome da operação",m.titulo],["Local",m.local],ps.saida?["Saída do COR",ps.saida]:null,["Início",ps.inicio],["Observação",m.obs],ps.fim?["Encerramento",ps.fim]:null,m.obsFim?["Obs. do encerramento",m.obsFim]:null].filter(x=>x&&x[1]);
-    h+=`<div class="op st-${m.estado==="encerrada"?"Realizada":m.estado==="cancelada"?"Cancelada":""}"><div><b>Missão ${esc(m.n)}</b> <span class="pill ${m.estado==="encerrada"?"ok":m.estado==="cancelada"?"bad":""}">${m.estado==="ativa"?"em andamento":m.estado}</span></div>
+    h+=`<div class="op st-${m.estado==="encerrada"?"Realizada":m.estado==="cancelada"?"Cancelada":""}"><div><b>Operação ${esc(m.n)}</b> <span class="pill ${m.estado==="encerrada"?"ok":m.estado==="cancelada"?"bad":""}">${m.estado==="ativa"?"em andamento":m.estado}</span></div>
     <dl class="fx">${fx.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`;
     if(m.notas.length)h+=m.notas.map(n=>`<div class="meta">• ${esc(n.hora)} ${esc(n.det)}</div>`).join("");
     if(m.estado==="ativa"){
       if(u.mAct&&u.mAct.n==m.n)h+=missionForm(m,u.mAct.k);
-      else h+=`<button class="btn" type="button" data-mact="${nx[0]}" data-m="${m.n}">${nx[1]}</button><div class="row2"><button class="btn sec" type="button" data-mact="nota" data-m="${m.n}">+ Observação</button><button class="btn bad" type="button" data-mact="cancel" data-m="${m.n}">Cancelar missão</button></div>`;
+      else{const acts=`<div class="row2"><button class="btn sec" type="button" data-mact="nota" data-m="${m.n}">+ Observação</button><button class="btn bad" type="button" data-mact="cancel" data-m="${m.n}">Cancelar operação</button></div>`;
+        h+=nx[0]==="fim"?acts+`<div style="border-top:1px solid var(--line);padding-top:10px;display:grid;gap:8px"><div style="font-weight:700">Encerramento</div>${missionForm(m,"fim",true)}</div>`:`<button class="btn" type="button" data-mact="${nx[0]}" data-m="${m.n}">${nx[1]}</button>`+acts}
     }
     h+=`</div>`;
   }
-  h+=u.start?`<div class="op"><b>Missão ${st.ms.length+1}</b>${startForm()}</div>`:`<button class="btn" type="button" data-start="novo">+ Nova missão</button>`;
+  h+=u.start?`<div class="op"><b>Operação ${st.ms.length+1}</b>${startForm()}</div>`:`<button class="btn" type="button" data-start="novo">+ Nova operação</button>`;
   h+=`</section>`;
   // 4 saída
   h+=`<section class="card ${st.saida?"done":""}"><h2>${st.saida?'<span class="n">✓</span>':""}Encerrar o plantão</h2>`;
   if(st.saida)h+=`<div>Saída às <b>${esc(st.saida.hora)}</b></div>`;
-  else h+=`<label>Horário<input type="time" id="sHora" value="${esc(u.sHora||dflt)}"></label>${st.pend.length?`<div class="badt">⚠️ Falta registrar a devolução: ${esc(st.pend.map(x=>x.drone).join(", "))}</div>`:""}<label>Observação (opcional)<input id="sObs" value="${esc(u.sObs||"")}"></label><button class="btn" data-act="saida" type="button">Encerrar plantão</button>`;
+  else h+=`<label>Horário<input type="time" id="sHora" value="${esc(u.sHora||dflt)}"></label>${st.pend.length?`<div class="badt">⚠️ Falta registrar a devolução: ${esc(st.pend.map(x=>x.drone).join(", "))}</div>`:""}<label>Observação<input id="sObs" placeholder="Opcional" value="${esc(u.sObs||"")}"></label><button class="btn" data-act="saida" type="button">Encerrar plantão</button>`;
   h+=`</section>`;
   // linha do tempo
   if(d.diario.length){const tx=textoDia(d);h+=`<section class="card"><h2>Mensagem do dia</h2><div class="meta">Tudo o que foi registrado ${d.retro?"neste dia":"hoje"}, num texto só para o grupo.</div><pre class="msg">${esc(tx)}</pre><div class="wa"><button type="button" data-copy="${esc(tx)}">Copiar tudo</button><a href="https://wa.me/?text=${encodeURIComponent(tx)}" target="_blank" rel="noopener">Enviar no WhatsApp</a></div></section>`}
@@ -337,17 +338,17 @@ function startForm(){const u=S.ui,d=S.d,tipos=d.tipos||[];
   <label>Nome da operação<input id="mTit" placeholder="Ex.: Bolsões de água / Flamengo x Vasco" value="${esc(u.mTit||"")}" autocomplete="off"></label>
   <label>Local<input id="mLoc" value="${esc(u.mLoc||"")}" placeholder="Ex.: Av. Brasil / Maracanã"></label>
   <label>Início<input type="time" id="mHora" value="${esc(u.mHora||(S.d.retro?"":nowHM()))}"></label>
-  <label>Observação (opcional)<input id="mObs" value="${esc(u.mObs||"")}"></label>
-  <div class="row2"><button class="btn" type="button" data-act="missao" data-row="${esc(u.mRow||"")}">Iniciar missão</button><button class="btn sec" type="button" data-act="nostart">Voltar</button></div></div>`}
+  <label>Observação<input id="mObs" placeholder="Opcional" value="${esc(u.mObs||"")}"></label>
+  <div class="row2"><button class="btn" type="button" data-act="missao" data-row="${esc(u.mRow||"")}">Iniciar operação</button><button class="btn sec" type="button" data-act="nostart">Voltar</button></div></div>`}
 function simgVal(u){return u.pImg==="nao"?String(u.pMot==="Outro"?(u.pOutro||""):(u.pMot||"")).trim().slice(0,100):""}
 function imgForm(u){const nao=u.pImg==="nao",M=["Chuva no local","Defeito no equipamento","Vento forte","Neblina / baixa visibilidade","Espaço aéreo não autorizado","Interferência de sinal / GPS","Bateria insuficiente"];
   return `<div style="display:grid;gap:8px"><div class="item" style="border:0;padding:0"><span style="font-weight:600">Imagens registradas?</span><span class="tg"><button type="button" style="font-size:15px;padding:0 12px" data-act="img" data-v="sim" aria-pressed="${!nao}">✅ Sim</button><button type="button" style="font-size:15px;padding:0 12px" data-act="img" data-v="nao" aria-pressed="${nao}">❌ Não</button></span></div>${nao?`<label>Motivo<select id="pMot"><option value="">Escolha o motivo…</option>${M.map(x=>`<option${u.pMot===x?" selected":""}>${x}</option>`).join("")}<option value="Outro"${u.pMot==="Outro"?" selected":""}>Outro motivo (escrever)</option></select></label>${u.pMot==="Outro"?`<label>Qual o motivo?<input id="pOutro" maxlength="100" value="${esc(u.pOutro||"")}" placeholder="Descreva o motivo"></label>`:""}`:""}</div>`}
-function missionForm(m,k){const u=S.ui;
+function missionForm(m,k,inl){const u=S.ui;
   const back=`<button class="btn sec" type="button" data-act="nomact">Voltar</button>`;
   if(k==="nota")return `<div style="display:grid;gap:10px"><label>Observação<textarea id="nTxt" placeholder="Ex.: pediram para verificar bolsões de água">${esc(u.nTxt||"")}</textarea></label><div class="row2"><button class="btn" type="button" data-act="nota" data-m="${m.n}">Registrar</button>${back}</div></div>`;
-  if(k==="cancel")return `<div style="display:grid;gap:10px"><label>Motivo<input id="xObs" value="${esc(u.xObs||"")}" placeholder="Ex.: sem motoristas e viaturas"></label><div class="row2"><button class="btn bad" type="button" data-act="cancelar" data-m="${m.n}">Cancelar missão</button>${back}</div></div>`;
+  if(k==="cancel")return `<div style="display:grid;gap:10px"><label>Motivo<input id="xObs" value="${esc(u.xObs||"")}" placeholder="Ex.: sem motoristas e viaturas"></label><div class="row2"><button class="btn bad" type="button" data-act="cancelar" data-m="${m.n}">Cancelar operação</button>${back}</div></div>`;
   const lbl=(STEP.find(x=>x[0]===k)||[k,k])[1];
-  return `<div style="display:grid;gap:10px"><div class="row2"><label>Horário<input type="time" id="pHora" value="${esc(u.pHora||(S.d.retro?"":nowHM()))}"></label><label>Observação (opcional)<input id="pObs" value="${esc(u.pObs||"")}"></label></div>${k==="fim"?imgForm(u):""}<div class="row2"><button class="btn" type="button" data-act="passo" data-k="${k}" data-m="${m.n}">${esc(lbl)}</button>${back}</div></div>`}
+  return `<div style="display:grid;gap:10px"><div class="row2"><label>Horário<input type="time" id="pHora" value="${esc((u.pHoraEd&&u.pHora)||(S.d.retro?(u.pHora||""):nowHM()))}"></label><label>Observação<input id="pObs" placeholder="Opcional" value="${esc(u.pObs||"")}"></label></div>${k==="fim"?imgForm(u):""}${inl?`<button class="btn" type="button" data-act="passo" data-k="${k}" data-m="${m.n}">${esc(lbl)}</button>`:`<div class="row2"><button class="btn" type="button" data-act="passo" data-k="${k}" data-m="${m.n}">${esc(lbl)}</button>${back}</div>`}</div>`}
 function keep(){const u=S.ui,v=id=>{const e=$(id);return e?e.value:undefined};
   for(const[id,k]of[["cHora","cHora"],["kObs","kObs"],["mTipo","mTipo"],["mTit","mTit"],["mLoc","mLoc"],["mHora","mHora"],["mDrone","mDrone"],["mObs","mObs"],["pHora","pHora"],["pObs","pObs"],["pMot","pMot"],["pOutro","pOutro"],["nTxt","nTxt"],["xObs","xObs"],["sHora","sHora"],["sObs","sObs"],["dHora","dHora"],["dObs","dObs"],["kDrone","drone"]]){const x=v(id);if(x!==undefined)u[k]=x}
   document.querySelectorAll("[data-ckobs]").forEach(e=>{u.items[+e.dataset.ckobs].obs=e.value});
@@ -426,10 +427,10 @@ document.addEventListener("click",async ev=>{
   if(t.dataset.act==="img"){u.pImg=t.dataset.v;if(u.pImg!=="nao"){u.pMot="";u.pOutro=""}render();return}
   if(t.dataset.ck!=null){u.items[+t.dataset.ck].ok=t.dataset.v==="1";render();return}
   if(t.dataset.dk!=null){u.dItems[+t.dataset.dk].ok=t.dataset.v==="1";render();return}
-  if(t.id==="irHoje"||(t.dataset.start!=null&&S.d&&S.d.data!==hojeLocal()&&(!S.d.retro||janelaCont(S.d))&&confirmBox(`Já é dia ${hojeLocal().slice(0,5)}. A nova missão vai para hoje.\n\nOK = criar em hoje\nCancelar = lançar em ${S.d.data.slice(0,5)} (conta como alteração posterior)`))){const abre=t.dataset.start!=null;S.date=null;S.ui=abre?{start:true}:{};S.d=Object.assign({},S.d,{data:hojeLocal(),dia:"",retro:false,minhas:[],diario:[],plantao:"",_load:true});render();await fetchDay(null);if(abre&&S.d&&!S.d._load){S.ui.start=true;render()}return}
+  if(t.id==="irHoje"||(t.dataset.start!=null&&S.d&&S.d.data!==hojeLocal()&&(!S.d.retro||janelaCont(S.d))&&confirmBox(`Já é dia ${hojeLocal().slice(0,5)}. A nova operação vai para hoje.\n\nOK = criar em hoje\nCancelar = lançar em ${S.d.data.slice(0,5)} (conta como alteração posterior)`))){const abre=t.dataset.start!=null;S.date=null;S.ui=abre?{start:true}:{};S.d=Object.assign({},S.d,{data:hojeLocal(),dia:"",retro:false,minhas:[],diario:[],plantao:"",_load:true});render();await fetchDay(null);if(abre&&S.d&&!S.d._load){S.ui.start=true;render()}return}
   if(t.dataset.start!=null){u.start=true;u.mTipo="";u.mLoc="";u.mTit="";u.mRow="";render();return}
   if(t.dataset.prog!=null){const o=S.d.minhas[+t.dataset.prog];u.mTipo=(S.d.tipos||[]).includes(o.tipo)?o.tipo:u.mTipo;u.mTit=o.ev;u.mLoc=o.end;u.mRow=o.row;render();return}
-  if(t.dataset.mact){u.mAct={n:t.dataset.m,k:t.dataset.mact};u.pHora=null;u.pObs="";u.pImg="sim";u.pMot="";u.pOutro="";render();return}
+  if(t.dataset.mact){u.mAct={n:t.dataset.m,k:t.dataset.mact};u.pHora=null;u.pObs="";u.pHoraEd=false;u.pImg="sim";u.pMot="";u.pOutro="";render();return}
   const a=t.dataset.act;if(!a)return;
   if(a==="recheck"){u.recheck=true;u.items=null;u.drone="";render();return}
   if(a==="norecheck"){u.recheck=false;render();return}
@@ -450,11 +451,12 @@ document.addEventListener("click",async ev=>{
   if(a==="checklist"){if(!u.drone){toast("Escolha o drone.");return}const bad=u.items.find(i=>!i.ok&&!i.obs.trim());if(bad){toast(`Diga o que há com: ${bad.n}`);return}return send({tipo:"checklist",drone:u.drone,itens:u.items,obs:u.kObs,hora:S.d.retro?(prompt("Horário do checklist (HH:MM):","")||""):nowHM()})}
   if(a==="missao"){if(!u.mTipo){toast("Escolha o tipo de operação.");return}if(!String(u.mTit||"").trim()){toast("Diga o nome da operação.");return}if(!String(u.mLoc||"").trim()){toast("Diga o local.");return}
     return send({tipo:"missao",optipo:u.mTipo,titulo:u.mTit,local:u.mLoc,hora:u.mHora||"",obs:u.mObs,row:t.dataset.row||""})}
-  if(a==="passo"){if(t.dataset.k==="fim"&&u.pImg==="nao"&&!simgVal(u)){toast(u.pMot==="Outro"?"Escreva o motivo de não ter imagens.":"Escolha o motivo de não ter imagens.");const f=$(u.pMot==="Outro"?"pOutro":"pMot");f&&f.focus();return}const mm=stateOf(S.d).ms.find(x=>String(x.n)===String(t.dataset.m));if(t.dataset.k==="fim"&&mm&&mm.passos.inicio&&u.pHora&&u.pHora<mm.passos.inicio&&!confirmBox(`O encerramento (${u.pHora}) está antes do início (${mm.passos.inicio}). A missão passou da meia-noite?\n\nOK = sim, registrar assim.`))return;return send({tipo:t.dataset.k,missao:t.dataset.m,hora:u.pHora||"",obs:u.pObs,simg:t.dataset.k==="fim"?simgVal(u):""})}
+  if(a==="passo"){if(!u.pHoraEd&&!S.d.retro)u.pHora=nowHM();if(t.dataset.k==="fim"&&u.pImg==="nao"&&!simgVal(u)){toast(u.pMot==="Outro"?"Escreva o motivo de não ter imagens.":"Escolha o motivo de não ter imagens.");const f=$(u.pMot==="Outro"?"pOutro":"pMot");f&&f.focus();return}const mm=stateOf(S.d).ms.find(x=>String(x.n)===String(t.dataset.m));if(t.dataset.k==="fim"&&mm&&mm.passos.inicio&&u.pHora&&u.pHora<mm.passos.inicio&&!confirmBox(`O encerramento (${u.pHora}) está antes do início (${mm.passos.inicio}). A operação passou da meia-noite?\n\nOK = sim, registrar assim.`))return;const pl={tipo:t.dataset.k,missao:t.dataset.m,hora:u.pHora||"",obs:u.pObs,simg:t.dataset.k==="fim"?simgVal(u):""};Object.assign(u,{pHora:null,pHoraEd:false,pObs:"",pImg:"sim",pMot:"",pOutro:""});return send(pl)}
   if(a==="nota"){if(!String(u.nTxt||"").trim()){toast("Escreva a observação.");return}return send({tipo:"nota",missao:t.dataset.m,texto:u.nTxt})}
   if(a==="cancelar"){if(!String(u.xObs||"").trim()){toast("Diga o motivo.");return}return send({tipo:"cancelar",missao:t.dataset.m,motivo:u.xObs})}
-  if(a==="saida"){const at=stateOf(S.d).ms.filter(m=>m.estado==="ativa");if(at.length&&!confirmBox(`Missão ainda não encerrada: ${at.map(m=>"Missão "+m.n).join(", ")}. Encerrar o plantão assim mesmo?`))return;const pd=stateOf(S.d).pend;if(pd.length&&!confirmBox(`Falta registrar a devolução: ${pd.map(x=>x.drone).join(", ")}.\n\nEncerrar o plantão assim mesmo?`))return;return send({tipo:"saida",hora:u.sHora||"",obs:u.sObs,forcar:true})}
+  if(a==="saida"){const at=stateOf(S.d).ms.filter(m=>m.estado==="ativa");if(at.length&&!confirmBox(`Operação ainda não encerrada: ${at.map(m=>"Operação "+m.n).join(", ")}. Encerrar o plantão assim mesmo?`))return;const pd=stateOf(S.d).pend;if(pd.length&&!confirmBox(`Falta registrar a devolução: ${pd.map(x=>x.drone).join(", ")}.\n\nEncerrar o plantão assim mesmo?`))return;return send({tipo:"saida",hora:u.sHora||"",obs:u.sObs,forcar:true})}
 });
+document.addEventListener("input",ev=>{if(S.d&&ev.target.id==="pHora")S.ui.pHoraEd=true;});
 document.addEventListener("change",ev=>{if(!S.d)return;if(ev.target.id==="kDrone")keep();if(ev.target.id==="mTipo")keep();if(ev.target.id==="pMot"){keep();render();}});
 start();
 </script>
