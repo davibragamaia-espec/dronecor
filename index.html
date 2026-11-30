@@ -232,10 +232,14 @@ function renderEsc(){
   $("app").innerHTML=h}
 /* ---------- app instalável e notificações ---------- */
 let swReg=null,instEv=null,fbP=null;
-const STANDALONE=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+const STANDALONE=matchMedia("(display-mode: standalone)").matches||matchMedia("(display-mode: minimal-ui)").matches||navigator.standalone===true||document.referrer.startsWith("android-app://");
+if(STANDALONE)store("pilotoCOR_instalado","1");
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").then(r=>{swReg=r;if(S.token)ligarPush(false)}).catch(()=>{});
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();instEv=e;if(S.d)safeRender()});
-addEventListener("appinstalled",()=>{instEv=null;toast("App instalado ✅");if(S.d)safeRender()});
+addEventListener("appinstalled",()=>{instEv=null;store("pilotoCOR_instalado","1");toast("App instalado ✅");if(S.d)safeRender()});
+let GEO="";
+try{navigator.permissions&&navigator.permissions.query({name:"geolocation"}).then(st=>{GEO=st.state;st.onchange=()=>{GEO=st.state;if(S.d)safeRender()};if(S.d)safeRender()}).catch(()=>{})}catch(e){}
+function pedirGps(){if(!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(()=>{GEO="granted";toast("Localização liberada ✅");if(S.d)render()},e=>{if(e&&e.code===1){GEO="denied";if(S.d)render()}},{enableHighAccuracy:true,timeout:10000,maximumAge:60000})}
 function pushOk(){return "Notification" in window&&"serviceWorker" in navigator&&!!(window.FB_CFG&&FB_CFG.apiKey)}
 function fbLoad(){if(fbP)return fbP;const ld=src=>new Promise((ok,no)=>{const e=document.createElement("script");e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
   fbP=ld("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js").then(()=>ld("https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js")).then(()=>{if(!firebase.apps.length)firebase.initializeApp(FB_CFG);return firebase.messaging()}).catch(e=>{fbP=null;throw e});return fbP}
@@ -250,9 +254,11 @@ async function ligarPush(pedir){
   catch(e){if(pedir)toast("Não consegui ativar as notificações: "+e.message,7000)}
   if(S.d)safeRender()}
 function appCard(){let h="";const P=pushOk()?Notification.permission:"";
-  if(instEv&&!STANDALONE)h+=`<section class="card tip"><b>📲 Instale o app no celular</b><div class="meta">Fica com ícone na tela inicial, abre em tela cheia e funciona sem internet.</div><button class="btn" type="button" data-act="instalar">Instalar app</button></section>`;
-  if(P==="default")h+=`<section class="card tip"><b>🔔 Ative as notificações</b><div class="meta">Avisos de plantão, chegada, devolução de drone, missão aberta e mudança na escala.</div><button class="btn" type="button" data-act="push">Ativar notificações</button></section>`;
-  else if(P==="denied"&&!load("pilotoCOR_pushHint"))h+=`<section class="card tip"><b>🔕 Notificações bloqueadas</b><div class="meta">Para receber os avisos, libere as notificações em Configurações › Apps › ${STANDALONE?"Piloto COR":"Chrome"} › Notificações.</div><button class="btn sec" type="button" data-act="pushhint">Entendi</button></section>`;
+  if(instEv&&!STANDALONE&&!load("pilotoCOR_instalado"))h+=`<section class="card tip"><b>📲 Instale o app no celular</b><div class="meta">Fica com ícone na tela inicial, abre em tela cheia e funciona sem internet.</div><button class="btn" type="button" data-act="instalar">Instalar app</button></section>`;
+  const falta=[P==="default"?"notificações":"",GEO==="prompt"?"localização":""].filter(Boolean);
+  if(falta.length)h+=`<section class="card tip"><b>⚙️ Configure o app (1 toque)</b><div class="meta">Permita ${falta.join(" e ")} para o app funcionar completo:${P==="default"?"<br>🔔 avisos de plantão, chegada, devolução de drone, missão aberta e mudança na escala":""}${GEO==="prompt"?"<br>📍 local de cada registro":""}</div><button class="btn" type="button" data-act="perm">Permitir ${falta.join(" e ")}</button></section>`;
+  if(P==="denied"&&!load("pilotoCOR_pushHint"))h+=`<section class="card tip"><b>🔕 Notificações bloqueadas</b><div class="meta">Para receber os avisos, libere as notificações em Configurações › Apps › ${STANDALONE?"Piloto COR":"Chrome"} › Notificações.</div><button class="btn sec" type="button" data-act="pushhint">Entendi</button></section>`;
+  if(GEO==="denied")h+=`<section class="card tip"><b>📍 Localização bloqueada</b><div class="meta">Os registros estão sendo salvos sem localização. Para liberar: Configurações › Apps › ${STANDALONE?"Piloto COR":"Chrome"} › Permissões › Localização › Permitir.</div></section>`;
   return h}
 function render(){
   if(S.view==="escala")return renderEsc();
@@ -425,6 +431,8 @@ document.addEventListener("click",async ev=>{
   if(a==="norecheck"){u.recheck=false;render();return}
   if(a==="instalar"){if(instEv){instEv.prompt();instEv.userChoice.finally(()=>{instEv=null;render()})}return}
   if(a==="push"){ligarPush(true);return}
+  if(a==="gps"){pedirGps();return}
+  if(a==="perm"){(async()=>{if(pushOk()&&Notification.permission==="default")await ligarPush(true);if(GEO!=="granted")pedirGps()})();return}
   if(a==="pushhint"){store("pilotoCOR_pushHint","1");render();return}
   if(a==="devopen"){u.devOpen=t.dataset.drone;u.dHora="";u.dObs="";u.dItems=null;render();return}
   if(a==="nodev"){u.devOpen=null;render();return}
