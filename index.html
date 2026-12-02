@@ -266,10 +266,10 @@ async function ligarPush(pedir){
   if(Notification.permission!=="granted"){if(!pedir)return;const r=await Notification.requestPermission();if(r!=="granted"){if(S.d)safeRender();return}}
   try{const reg=swReg||await navigator.serviceWorker.ready,m=await fbLoad(),tk=await m.getToken({vapidKey:FB_VAPID,serviceWorkerRegistration:reg});
     const quem=(S.d&&S.d.piloto)||"";
-    if(tk&&load("pilotoCOR_fcm")!==tk+"|"+quem){const ap=(navigator.userAgent.match(/\(([^)]+)\)/)||[])[1]||"";await api("registrarDispositivo",S.token,tk,ap);store("pilotoCOR_fcm",tk+"|"+quem)}
+    S.pushErr="";if(tk&&load("pilotoCOR_fcm")!==tk+"|"+quem){const ap=(navigator.userAgent.match(/\(([^)]+)\)/)||[])[1]||"";await api("registrarDispositivo",S.token,tk,ap);store("pilotoCOR_fcm",tk+"|"+quem)}
     if(!ligarPush.on){ligarPush.on=1;m.onMessage(p=>{const n=p.notification||p.data||{};toast((n.title?n.title+" — ":"")+(n.body||""),7000);fetchDay(S.date,true)})}
     if(pedir)toast("Notificações ativadas ✅")}
-  catch(e){if(pedir)toast("Não consegui ativar as notificações: "+e.message,7000)}
+  catch(e){S.pushErr=e.message||String(e);if(pedir)toast("Não consegui ativar as notificações: "+S.pushErr,9000)}
   if(S.d)safeRender()}
 function appCard(){let h="";const P=pushOk()?Notification.permission:"";
   if(instEv&&!STANDALONE&&!load("pilotoCOR_instalado"))h+=`<section class="card tip"><b>📲 Instale o app no celular</b><div class="meta">Fica com ícone na tela inicial, abre em tela cheia e funciona sem internet.</div><button class="btn" type="button" data-act="instalar">Instalar app</button></section>`;
@@ -347,6 +347,8 @@ function render(){
   h+=`</section>`;
   // linha do tempo
   if(d.diario.length){const tx=textoDia(d);h+=`<section class="card"><h2>Mensagem do dia</h2><div class="meta">Tudo o que foi registrado ${d.retro?"neste dia":"hoje"}, num texto só para o grupo.</div><pre class="msg">${esc(tx)}</pre><div class="wa"><button type="button" data-copy="${esc(tx)}">Copiar tudo</button><a href="https://wa.me/?text=${encodeURIComponent(tx)}" target="_blank" rel="noopener">Enviar no WhatsApp</a></div></section>`}
+  {const reg=!!load("pilotoCOR_fcm"),st=!pushOk()?"este aparelho não aceita notificações do app":Notification.permission==="denied"?"bloqueadas nas configurações do celular":reg&&!S.pushErr?"ativas ✅":S.pushErr?"não ativadas ("+S.pushErr+")":"ainda não ativadas";
+   h+=`<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><div><b>Notificações</b><div class="meta">${esc(st)}</div></div>${pushOk()&&Notification.permission!=="denied"?`<button class="btn sec" type="button" data-act="pushnow" style="width:auto;min-height:40px">${reg&&!S.pushErr?"Testar de novo":"Ativar"}</button>`:""}</div></div>`}
   h+=`<button class="btn sec" type="button" id="sair">Sair deste celular</button></main>`;
   $("app").innerHTML=h;
 }
@@ -456,6 +458,7 @@ document.addEventListener("click",async ev=>{
   if(a==="instalar"){if(instEv){instEv.prompt();instEv.userChoice.finally(()=>{instEv=null;render()})}return}
   if(a==="push"){ligarPush(true);return}
   if(a==="gps"){pedirGps();return}
+  if(a==="pushnow"){store("pilotoCOR_fcm",null);ligarPush(true);return}
   if(a==="perm"){(async()=>{if(pushOk()&&Notification.permission==="default")await ligarPush(true);if(GEO!=="granted")pedirGps()})();return}
   if(a==="pushhint"){store("pilotoCOR_pushHint","1");render();return}
   if(a==="devopen"){u.devOpen=t.dataset.drone;u.dHora="";u.dObs="";u.dItems=null;render();return}
