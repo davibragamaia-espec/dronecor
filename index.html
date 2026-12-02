@@ -253,7 +253,7 @@ let swReg=null,instEv=null,fbP=null;
 const STANDALONE=matchMedia("(display-mode: standalone)").matches||matchMedia("(display-mode: minimal-ui)").matches||navigator.standalone===true||document.referrer.startsWith("android-app://");
 if(STANDALONE)store("pilotoCOR_instalado","1");
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").then(r=>{swReg=r;if(S.token)ligarPush(false)}).catch(()=>{});
-addEventListener("beforeinstallprompt",e=>{e.preventDefault();instEv=e;if(S.d)safeRender()});
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();instEv=e;store("pilotoCOR_instalado",null);if(S.d)safeRender()});
 addEventListener("appinstalled",()=>{instEv=null;store("pilotoCOR_instalado","1");toast("App instalado ✅");if(S.d)safeRender()});
 let GEO="";
 try{navigator.permissions&&navigator.permissions.query({name:"geolocation"}).then(st=>{GEO=st.state;st.onchange=()=>{GEO=st.state;if(S.d)safeRender()};if(S.d)safeRender()}).catch(()=>{})}catch(e){}
@@ -273,7 +273,7 @@ async function ligarPush(pedir){
   if(S.d)safeRender()}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&S.token&&S.d){ligarPush(false);safeRender()}});
 function appCard(){let h="";const P=pushOk()?Notification.permission:"";
-  if(instEv&&!STANDALONE&&!load("pilotoCOR_instalado"))h+=`<section class="card tip"><b>📲 Instale o app no celular</b><div class="meta">Fica com ícone na tela inicial, abre em tela cheia e funciona sem internet.</div><button class="btn" type="button" data-act="instalar">Instalar app</button></section>`;
+  if(instEv&&!STANDALONE)h+=`<section class="card tip"><b>📲 Instale o app no celular</b><div class="meta">Fica com ícone na tela inicial, abre em tela cheia e funciona sem internet.</div><button class="btn" type="button" data-act="instalar">Instalar app</button></section>`;
   const falta=[GEO==="prompt"?"localização":""].filter(Boolean);
   if(falta.length)h+=`<section class="card tip"><b>⚙️ Configure o app (1 toque)</b><div class="meta">Permita ${falta.join(" e ")} para o app funcionar completo:${GEO==="prompt"?"<br>📍 local de cada registro":""}</div><button class="btn" type="button" data-act="perm">Permitir ${falta.join(" e ")}</button></section>`;
   const semN=load("pilotoCOR_semNotif")==="1";
@@ -357,6 +357,9 @@ function render(){
   // linha do tempo
   if(d.diario.length){const tx=textoDia(d);h+=`<section class="card"><h2>Mensagem do dia</h2><div class="meta">Tudo o que foi registrado ${d.retro?"neste dia":"hoje"}, num texto só para o grupo.</div><pre class="msg">${esc(tx)}</pre><div class="wa"><button type="button" data-copy="${esc(tx)}">Copiar tudo</button><a href="https://wa.me/?text=${encodeURIComponent(tx)}" target="_blank" rel="noopener">Enviar no WhatsApp</a></div></section>`}
   if(load("pilotoCOR_semNotif")==="1"&&pushOk())h+=`<button type="button" data-act="reativar" style="background:none;border:0;color:var(--mute);font-size:14px;text-decoration:underline;min-height:40px">Ativar notificações</button>`;
+  if(!STANDALONE&&!instEv){const ua=navigator.userAgent,nv=/EdgA\/|EdgiOS\//.test(ua)?"edge":/SamsungBrowser/.test(ua)?"samsung":/Firefox\/|FxiOS\//.test(ua)?"firefox":/iPhone|iPad/.test(ua)&&!/CriOS\//.test(ua)?"safari":"chrome";
+    const ins={edge:"No Edge: toque em ≡ › Adicionar ao telefone (ou Instalar app)",chrome:"No Chrome: toque em ⋮ › Instalar app (ou Adicionar à tela inicial › Instalar)",samsung:"No Samsung Internet: toque em ≡ › Adicionar página a › Tela inicial",firefox:"No Firefox: toque em ⋮ › Instalar (ou Adicionar à tela inicial)",safari:"No Safari: toque em Compartilhar › Adicionar à Tela de Início"}[nv];
+    h+=u.verInst?`<div class="card" style="gap:6px"><b>📲 Instalar o app no celular</b><div class="meta">${esc(ins)}. Depois abra pelo ícone novo.</div><button class="btn sec" type="button" data-act="verinst">Fechar</button></div>`:`<button type="button" data-act="verinst" style="background:none;border:0;color:var(--mute);font-size:14px;text-decoration:underline;min-height:40px">Instalar o app no celular</button>`}
   h+=`<button class="btn sec" type="button" id="sair">Sair deste celular</button></main>`;
   $("app").innerHTML=h;
 }
@@ -468,6 +471,7 @@ document.addEventListener("click",async ev=>{
   if(a==="push"){ligarPush(true);return}
   if(a==="gps"){pedirGps();return}
   if(a==="pushnow"){store("pilotoCOR_fcm",null);ligarPush(true);return}
+  if(a==="verinst"){u.verInst=!u.verInst;render();return}
   if(a==="semnotif"){store("pilotoCOR_semNotif","1");S.ui.verPassos=false;render();return}
   if(a==="reativar"){store("pilotoCOR_semNotif",null);render();return}
   if(a==="comoativar"){S.ui.verPassos=!S.ui.verPassos;render();return}

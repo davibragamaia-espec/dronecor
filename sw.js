@@ -2,7 +2,7 @@
  * - guarda a "casca" do app para abrir rápido e sem internet
  * - recebe as notificações (Firebase Cloud Messaging)
  */
-const VERSAO = 'piloto-v10';
+const VERSAO = 'piloto-v11';
 const CASCA = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './badge-96.png'];
 
 try {
