@@ -3,6 +3,7 @@
 <head>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Piloto · Drone COR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bitter:wght@600;700;800&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -10,11 +11,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script src="fb-config.js"></script>
 <meta charset="utf-8">
-<meta name="theme-color" content="#ff5a1f">
+<meta name="theme-color" content="#13233b">
 <style>
-:root{color-scheme:light dark;--or:#ff5a1f;--orInk:light-dark(#c2410c,#ff9a6b);--bg:light-dark(#f4f2ee,#111417);--card:light-dark(#fff,#1b1f23);--ink:light-dark(#16181b,#eef0f2);--mute:light-dark(#5d646c,#a3abb3);--line:light-dark(#e2ded6,#2c3238);--ok:light-dark(#1b7a45,#5fd08f);--bad:light-dark(#b42318,#ff8a80);--soft:light-dark(#fff1ea,#2a1c15)}
+:root{color-scheme:light dark;--or:light-dark(#d9480f,#e8551c);--orInk:light-dark(#b23a0c,#ff9a6b);--bg:light-dark(#e8eee9,#0e1828);--card:light-dark(#fbfcfa,#152238);--ink:light-dark(#13233b,#e4eaf2);--mute:light-dark(#566577,#9aa8ba);--line:light-dark(#c9d4cd,#26364f);--ok:light-dark(#2f7a4d,#62c98d);--bad:light-dark(#b22a2a,#ff8a80);--soft:light-dark(#fbe7dc,#2b1c15);--navy:#13233b;--grid:rgba(255,255,255,.07)}
 *{box-sizing:border-box}
-body{margin:0;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);-webkit-text-size-adjust:100%}
+body{margin:0;font:16px/1.45 "Fira Sans",system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-text-size-adjust:100%}
 header{background:var(--or);color:#fff;padding:16px 16px 14px;position:sticky;top:0;z-index:5}
 header h1{margin:0;font-size:22px;letter-spacing:.2px}
 header .sub{opacity:.92;font-size:14px;margin-top:2px}
@@ -96,6 +97,23 @@ header .btns{display:flex;gap:6px}
 .okt{color:var(--ok);font-weight:600;margin-top:4px}.badt{color:var(--bad,#c0392b);font-weight:600;margin-top:4px}
 .tip{border-left:5px solid var(--or)}.tip .btn{margin-top:10px}
 [hidden]{display:none!important}
+
+/* identidade carta aeronáutica */
+header{background-color:var(--navy);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:44px 44px;border-bottom:3px solid #ff5a1f}
+header h1{font:800 24px/1.1 Bitter,Georgia,serif;letter-spacing:-.01em}
+header .sub{color:#b8c6d6;opacity:1}
+header button{background:none;border:1px solid rgba(255,255,255,.3);color:#e4eaf2}
+.card{border-radius:8px}
+.card h2{font:700 20px/1.15 Bitter,Georgia,serif;border-left:0;padding-left:14px;position:relative}
+.card h2::before{content:"";position:absolute;left:0;top:2px;bottom:10px;width:5px;border-radius:2px;background:repeating-linear-gradient(180deg,var(--or) 0 6px,transparent 6px 9px)}
+.done h2::before{background:var(--ok)}
+.btn{border-radius:8px}
+input,select,textarea,.tg button,.wa a,.wa button,.step button{border-radius:8px}
+.op{border-radius:6px;border-left:0;padding-left:16px;position:relative}
+.op::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;border-radius:6px 0 0 6px;background:repeating-linear-gradient(180deg,var(--or) 0 7px,transparent 7px 11px)}
+.op.st-Realizada::before{background:var(--ok)}.op.st-Cancelada::before{background:repeating-linear-gradient(135deg,var(--bad) 0 3px,transparent 3px 6px)}
+.op b{font-family:Bitter,Georgia,serif}
+.msg{border-radius:8px}
 </style>
 </head>
 <body>
