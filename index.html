@@ -271,11 +271,18 @@ async function ligarPush(pedir){
     if(pedir)toast("Notificações ativadas ✅")}
   catch(e){S.pushErr=e.message||String(e);if(pedir)toast("Não consegui ativar as notificações: "+S.pushErr,9000)}
   if(S.d)safeRender()}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&S.token&&S.d){ligarPush(false);safeRender()}});
 function appCard(){let h="";const P=pushOk()?Notification.permission:"";
   if(instEv&&!STANDALONE&&!load("pilotoCOR_instalado"))h+=`<section class="card tip"><b>📲 Instale o app no celular</b><div class="meta">Fica com ícone na tela inicial, abre em tela cheia e funciona sem internet.</div><button class="btn" type="button" data-act="instalar">Instalar app</button></section>`;
-  const falta=[P==="default"?"notificações":"",GEO==="prompt"?"localização":""].filter(Boolean);
-  if(falta.length)h+=`<section class="card tip"><b>⚙️ Configure o app (1 toque)</b><div class="meta">Permita ${falta.join(" e ")} para o app funcionar completo:${P==="default"?"<br>🔔 avisos de plantão, chegada, devolução de drone, operação aberta e mudança na escala":""}${GEO==="prompt"?"<br>📍 local de cada registro":""}</div><button class="btn" type="button" data-act="perm">Permitir ${falta.join(" e ")}</button></section>`;
-  if(P==="denied"&&!load("pilotoCOR_pushHint"))h+=`<section class="card tip"><b>🔕 Notificações bloqueadas</b><div class="meta">Para receber os avisos, libere as notificações em Configurações › Apps › ${STANDALONE?"Piloto COR":"Chrome"} › Notificações.</div><button class="btn sec" type="button" data-act="pushhint">Entendi</button></section>`;
+  const falta=[GEO==="prompt"?"localização":""].filter(Boolean);
+  if(falta.length)h+=`<section class="card tip"><b>⚙️ Configure o app (1 toque)</b><div class="meta">Permita ${falta.join(" e ")} para o app funcionar completo:${GEO==="prompt"?"<br>📍 local de cada registro":""}</div><button class="btn" type="button" data-act="perm">Permitir ${falta.join(" e ")}</button></section>`;
+  const semN=load("pilotoCOR_semNotif")==="1";
+  if(P==="denied"&&!semN){const ua=navigator.userAgent,site=location.host||"davibragamaia-espec.github.io",auto=/EdgA\//.test(ua)?"edge":/SamsungBrowser/.test(ua)?"samsung":"chrome",nav=S.ui.nav||auto;
+    const passos={edge:["No Edge, toque em ≡ › Configurações","Configurações de site › Todos os sites","Toque em "+site+" › Limpar e redefinir","Volte ao app e entre de novo com seu nome e PIN","Toque em Ativar e escolha Permitir"],
+      chrome:["No Chrome, toque em ⋮ › Configurações","Configurações do site › Notificações","Toque em "+site+" › Permitir","Volte ao app"],
+      samsung:["No Samsung Internet, toque em ≡ › Configurações","Sites e downloads › Permissões do site › Notificações","Toque em "+site+" › Permitir","Volte ao app"]}[nav];
+    h+=`<section class="card tip" style="gap:8px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>🔕 Notificações desativadas</b><button class="btn sec" type="button" data-act="comoativar" style="width:auto;min-height:40px;padding:0 14px;white-space:nowrap;flex:none">${S.ui.verPassos?"Fechar":"Como ativar"}</button></div>${S.ui.verPassos?`<div class="tg" style="gap:6px">${[["edge","Edge"],["chrome","Chrome"],["samsung","Samsung"]].map(([k,n])=>`<button type="button" data-nav="${k}" aria-pressed="${k===nav}" style="font-size:14px;padding:0 12px;min-width:0">${n}</button>`).join("")}</div><ol class="meta" style="margin:0;padding-left:20px;display:grid;gap:4px">${passos.map(x=>`<li>${esc(x)}</li>`).join("")}</ol><div class="row2"><button class="btn sec" type="button" data-act="jaliberei">Já liberei</button><button class="btn sec" type="button" data-act="semnotif">Não quero ativar</button></div>`:""}</section>`}
+  else if(!semN&&(P==="default"||(P==="granted"&&S.pushErr)))h+=`<section class="card tip"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><b>🔕 Notificações desativadas</b>${S.pushErr?`<div class="meta">${esc(S.pushErr)}</div>`:""}<button type="button" data-act="semnotif" style="background:none;border:0;padding:4px 0 0;color:var(--mute);font-size:13px;text-decoration:underline">Não quero ativar</button></div><button class="btn" type="button" data-act="pushnow" style="width:auto;min-height:40px;padding:0 16px;white-space:nowrap;flex:none">Ativar</button></div></section>`;
   if(GEO==="denied")h+=`<section class="card tip"><b>📍 Localização bloqueada</b><div class="meta">Os registros estão sendo salvos sem localização. Para liberar: Configurações › Apps › ${STANDALONE?"Piloto COR":"Chrome"} › Permissões › Localização › Permitir.</div></section>`;
   return h}
 function render(){
@@ -347,8 +354,7 @@ function render(){
   h+=`</section>`;
   // linha do tempo
   if(d.diario.length){const tx=textoDia(d);h+=`<section class="card"><h2>Mensagem do dia</h2><div class="meta">Tudo o que foi registrado ${d.retro?"neste dia":"hoje"}, num texto só para o grupo.</div><pre class="msg">${esc(tx)}</pre><div class="wa"><button type="button" data-copy="${esc(tx)}">Copiar tudo</button><a href="https://wa.me/?text=${encodeURIComponent(tx)}" target="_blank" rel="noopener">Enviar no WhatsApp</a></div></section>`}
-  {const reg=!!load("pilotoCOR_fcm"),st=!pushOk()?"este aparelho não aceita notificações do app":Notification.permission==="denied"?"bloqueadas nas configurações do celular":reg&&!S.pushErr?"ativas ✅":S.pushErr?"não ativadas ("+S.pushErr+")":"ainda não ativadas";
-   h+=`<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><div><b>Notificações</b><div class="meta">${esc(st)}</div></div>${pushOk()&&Notification.permission!=="denied"?`<button class="btn sec" type="button" data-act="pushnow" style="width:auto;min-height:40px">${reg&&!S.pushErr?"Testar de novo":"Ativar"}</button>`:""}</div></div>`}
+  if(load("pilotoCOR_semNotif")==="1"&&pushOk())h+=`<button type="button" data-act="reativar" style="background:none;border:0;color:var(--mute);font-size:14px;text-decoration:underline;min-height:40px">Ativar notificações</button>`;
   h+=`<button class="btn sec" type="button" id="sair">Sair deste celular</button></main>`;
   $("app").innerHTML=h;
 }
@@ -459,6 +465,11 @@ document.addEventListener("click",async ev=>{
   if(a==="push"){ligarPush(true);return}
   if(a==="gps"){pedirGps();return}
   if(a==="pushnow"){store("pilotoCOR_fcm",null);ligarPush(true);return}
+  if(t.dataset.nav){S.ui.nav=t.dataset.nav;render();return}
+  if(a==="semnotif"){store("pilotoCOR_semNotif","1");S.ui.verPassos=false;render();return}
+  if(a==="reativar"){store("pilotoCOR_semNotif",null);render();return}
+  if(a==="comoativar"){S.ui.verPassos=!S.ui.verPassos;render();return}
+  if(a==="jaliberei"){if(pushOk()&&Notification.permission!=="denied"){toast("Liberado. Ativando…");Notification.permission==="granted"?ligarPush(true):ligarPush(true)}else toast("Ainda está bloqueado. Confira os passos.",6000);return}
   if(a==="perm"){(async()=>{if(pushOk()&&Notification.permission==="default")await ligarPush(true);if(GEO!=="granted")pedirGps()})();return}
   if(a==="pushhint"){store("pilotoCOR_pushHint","1");render();return}
   if(a==="devopen"){u.devOpen=t.dataset.drone;u.dHora="";u.dObs="";u.dItems=null;render();return}
