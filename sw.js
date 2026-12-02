@@ -2,7 +2,7 @@
  * - guarda a "casca" do app para abrir rápido e sem internet
  * - recebe as notificações (Firebase Cloud Messaging)
  */
-const VERSAO = 'piloto-v7';
+const VERSAO = 'piloto-v8';
 const CASCA = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './badge-96.png'];
 
 try {
@@ -35,7 +35,8 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET' || url.origin !== self.location.origin) return; // API e Firebase vão direto para a rede
   if (req.mode === 'navigate') {
     // rede primeiro (pega versão nova), cópia guardada se estiver sem internet
-    e.respondWith(fetch(req).then(function (r) {
+    // 'no-cache': sempre confere no servidor se há versão nova (não usa a cópia de 10 min do navegador)
+    e.respondWith(fetch(new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' })).then(function (r) {
       const cp = r.clone(); caches.open(VERSAO).then(function (c) { c.put('./index.html', cp); }); return r;
     }).catch(function () { return caches.match('./index.html'); }));
     return;
