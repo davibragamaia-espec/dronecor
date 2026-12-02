@@ -277,11 +277,13 @@ function appCard(){let h="";const P=pushOk()?Notification.permission:"";
   const falta=[GEO==="prompt"?"localização":""].filter(Boolean);
   if(falta.length)h+=`<section class="card tip"><b>⚙️ Configure o app (1 toque)</b><div class="meta">Permita ${falta.join(" e ")} para o app funcionar completo:${GEO==="prompt"?"<br>📍 local de cada registro":""}</div><button class="btn" type="button" data-act="perm">Permitir ${falta.join(" e ")}</button></section>`;
   const semN=load("pilotoCOR_semNotif")==="1";
-  if(P==="denied"&&!semN){const ua=navigator.userAgent,site=location.host||"davibragamaia-espec.github.io",auto=/EdgA\//.test(ua)?"edge":/SamsungBrowser/.test(ua)?"samsung":"chrome",nav=S.ui.nav||auto;
+  if(P==="denied"&&!semN){const ua=navigator.userAgent,site=location.host||"davibragamaia-espec.github.io",auto=/EdgA\/|EdgiOS\//.test(ua)?"edge":/SamsungBrowser/.test(ua)?"samsung":/Firefox\/|FxiOS\//.test(ua)?"firefox":/iPhone|iPad/.test(ua)&&!/CriOS\//.test(ua)?"safari":"chrome",nav=S.ui.nav||auto;
     const passos={edge:["No Edge, toque em ≡ › Configurações","Configurações de site › Todos os sites","Toque em "+site+" › Limpar e redefinir","Volte ao app e entre de novo com seu nome e PIN","Toque em Ativar e escolha Permitir"],
       chrome:["No Chrome, toque em ⋮ › Configurações","Configurações do site › Notificações","Toque em "+site+" › Permitir","Volte ao app"],
-      samsung:["No Samsung Internet, toque em ≡ › Configurações","Sites e downloads › Permissões do site › Notificações","Toque em "+site+" › Permitir","Volte ao app"]}[nav];
-    h+=`<section class="card tip" style="gap:8px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>🔕 Notificações desativadas</b><button class="btn sec" type="button" data-act="comoativar" style="width:auto;min-height:40px;padding:0 14px;white-space:nowrap;flex:none">${S.ui.verPassos?"Fechar":"Como ativar"}</button></div>${S.ui.verPassos?`<div class="tg" style="gap:6px">${[["edge","Edge"],["chrome","Chrome"],["samsung","Samsung"]].map(([k,n])=>`<button type="button" data-nav="${k}" aria-pressed="${k===nav}" style="font-size:14px;padding:0 12px;min-width:0">${n}</button>`).join("")}</div><ol class="meta" style="margin:0;padding-left:20px;display:grid;gap:4px">${passos.map(x=>`<li>${esc(x)}</li>`).join("")}</ol><div class="row2"><button class="btn sec" type="button" data-act="jaliberei">Já liberei</button><button class="btn sec" type="button" data-act="semnotif">Não quero ativar</button></div>`:""}</section>`}
+      samsung:["No Samsung Internet, toque em ≡ › Configurações","Sites e downloads › Permissões do site › Notificações","Toque em "+site+" › Permitir","Volte ao app"],
+      firefox:["No Firefox, abra o site e toque no cadeado ao lado do endereço","Permissões › Notificações › Permitir","Se não aparecer: ⋮ › Configurações › Permissões do site › Notificações","Volte ao app"],
+      safari:["No iPhone, as notificações só funcionam com o app na tela de início: no Safari, toque em Compartilhar › Adicionar à Tela de Início","Abra o app pelo ícone novo","Se estiver bloqueado: Ajustes do iPhone › Notificações › Piloto COR › Permitir Notificações","Volte ao app"]}[nav];
+    h+=`<section class="card tip" style="gap:8px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>🔕 Notificações desativadas</b><button class="btn sec" type="button" data-act="comoativar" style="width:auto;min-height:40px;padding:0 14px;white-space:nowrap;flex:none">${S.ui.verPassos?"Fechar":"Como ativar"}</button></div>${S.ui.verPassos?`<div class="tg" style="gap:6px;flex-wrap:wrap">${[["edge","Edge"],["chrome","Chrome"],["samsung","Samsung"],["firefox","Firefox"],["safari","Safari"]].map(([k,n])=>`<button type="button" data-nav="${k}" aria-pressed="${k===nav}" style="font-size:14px;padding:0 12px;min-width:0">${n}</button>`).join("")}</div><ol class="meta" style="margin:0;padding-left:20px;display:grid;gap:4px">${passos.map(x=>`<li>${esc(x)}</li>`).join("")}</ol><div class="row2"><button class="btn sec" type="button" data-act="jaliberei">Já liberei</button><button class="btn sec" type="button" data-act="semnotif">Não quero ativar</button></div>`:""}</section>`}
   else if(!semN&&(P==="default"||(P==="granted"&&S.pushErr)))h+=`<section class="card tip"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><b>🔕 Notificações desativadas</b>${S.pushErr?`<div class="meta">${esc(S.pushErr)}</div>`:""}<button type="button" data-act="semnotif" style="background:none;border:0;padding:4px 0 0;color:var(--mute);font-size:13px;text-decoration:underline">Não quero ativar</button></div><button class="btn" type="button" data-act="pushnow" style="width:auto;min-height:40px;padding:0 16px;white-space:nowrap;flex:none">Ativar</button></div></section>`;
   if(GEO==="denied")h+=`<section class="card tip"><b>📍 Localização bloqueada</b><div class="meta">Os registros estão sendo salvos sem localização. Para liberar: Configurações › Apps › ${STANDALONE?"Piloto COR":"Chrome"} › Permissões › Localização › Permitir.</div></section>`;
   return h}
@@ -361,14 +363,14 @@ function render(){
 function startForm(){const u=S.ui,d=S.d,tipos=d.tipos||[];
   const chips=d.minhas.length?`<div class="meta">Puxar da programação:</div><div class="acts">${d.minhas.map((o,i)=>`<button class="btn sec" type="button" data-prog="${i}">${esc(o.ev)} ${esc(o.ini)}</button>`).join("")}</div>`:"";
   return `<div style="display:grid;gap:10px">${chips}
-  <label>Tipo de operação<select id="mTipo"><option value="">Escolha…</option>${tipos.map(x=>`<option${x===u.mTipo?" selected":""}>${esc(x)}</option>`).join("")}</select></label>
+  <label>Tipo de operação<select id="mTipo"><option value="">Escolha…</option>${[...tipos].sort((x,y)=>(/^Outro/.test(x)-/^Outro/.test(y))||x.localeCompare(y,"pt-BR")).map(x=>`<option${x===u.mTipo?" selected":""}>${esc(x)}</option>`).join("")}</select></label>
   <label>Nome da operação<input id="mTit" placeholder="Ex.: Bolsões de água / Flamengo x Vasco" value="${esc(u.mTit||"")}" autocomplete="off"></label>
   <label>Local<input id="mLoc" value="${esc(u.mLoc||"")}" placeholder="Ex.: Av. Brasil / Maracanã"></label>
   <label>Início<input type="time" id="mHora" value="${esc(u.mHora||(S.d.retro?"":nowHM()))}"></label>
   <label>Observação<input id="mObs" placeholder="Opcional" value="${esc(u.mObs||"")}"></label>
   <div class="row2"><button class="btn" type="button" data-act="missao" data-row="${esc(u.mRow||"")}">Iniciar operação</button><button class="btn sec" type="button" data-act="nostart">Voltar</button></div></div>`}
 function simgVal(u){return u.pImg==="nao"?String(u.pMot==="Outro"?(u.pOutro||""):(u.pMot||"")).trim().slice(0,100):""}
-function imgForm(u){const nao=u.pImg==="nao",M=["Chuva no local","Defeito no equipamento","Vento forte","Neblina / baixa visibilidade","Espaço aéreo não autorizado","Interferência de sinal / GPS","Bateria insuficiente"];
+function imgForm(u){const nao=u.pImg==="nao",M=["Bateria insuficiente","Chuva no local","Defeito no equipamento","Espaço aéreo não autorizado","Interferência de sinal / GPS","Neblina / baixa visibilidade","Vento forte"];
   return `<div style="display:grid;gap:8px"><div class="item" style="border:0;padding:0"><span style="font-weight:600">Imagens registradas?</span><span class="tg"><button type="button" style="font-size:15px;padding:0 12px" data-act="img" data-v="sim" aria-pressed="${!nao}">✅ Sim</button><button type="button" style="font-size:15px;padding:0 12px" data-act="img" data-v="nao" aria-pressed="${nao}">❌ Não</button></span></div>${nao?`<label>Motivo<select id="pMot"><option value="">Escolha o motivo…</option>${M.map(x=>`<option${u.pMot===x?" selected":""}>${x}</option>`).join("")}<option value="Outro"${u.pMot==="Outro"?" selected":""}>Outro motivo (escrever)</option></select></label>${u.pMot==="Outro"?`<label>Qual o motivo?<input id="pOutro" maxlength="100" value="${esc(u.pOutro||"")}" placeholder="Descreva o motivo"></label>`:""}`:""}</div>`}
 function missionForm(m,k,inl){const u=S.ui;
   const back=`<button class="btn sec" type="button" data-act="nomact">Voltar</button>`;
@@ -458,6 +460,7 @@ document.addEventListener("click",async ev=>{
   if(t.dataset.start!=null){u.start=true;u.mTipo="";u.mLoc="";u.mTit="";u.mRow="";render();return}
   if(t.dataset.prog!=null){const o=S.d.minhas[+t.dataset.prog];u.mTipo=(S.d.tipos||[]).includes(o.tipo)?o.tipo:u.mTipo;u.mTit=o.ev;u.mLoc=o.end;u.mRow=o.row;render();return}
   if(t.dataset.mact){u.mAct={n:t.dataset.m,k:t.dataset.mact};u.pHora=null;u.pObs="";u.pHoraEd=false;u.pImg="sim";u.pMot="";u.pOutro="";render();return}
+  if(t.dataset.nav){S.ui.nav=t.dataset.nav;render();return}
   const a=t.dataset.act;if(!a)return;
   if(a==="recheck"){u.recheck=true;u.items=null;u.drone="";render();return}
   if(a==="norecheck"){u.recheck=false;render();return}
@@ -465,7 +468,6 @@ document.addEventListener("click",async ev=>{
   if(a==="push"){ligarPush(true);return}
   if(a==="gps"){pedirGps();return}
   if(a==="pushnow"){store("pilotoCOR_fcm",null);ligarPush(true);return}
-  if(t.dataset.nav){S.ui.nav=t.dataset.nav;render();return}
   if(a==="semnotif"){store("pilotoCOR_semNotif","1");S.ui.verPassos=false;render();return}
   if(a==="reativar"){store("pilotoCOR_semNotif",null);render();return}
   if(a==="comoativar"){S.ui.verPassos=!S.ui.verPassos;render();return}
